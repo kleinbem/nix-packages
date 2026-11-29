@@ -18,7 +18,7 @@ echo "MeshLLM $rev"
 
 # llama.cpp reports its release number (the bNNNNN tag), which the source
 # tarball doesn't carry. Pre-split MeshLLM pins it in-tree; post-split
-# (Mesh-LLM/mesh-llm#3193) pins Mesh-LLM/skippy in Cargo.toml, which holds it.
+# (Mesh-LLM/mesh-llm#3193) pins a Mesh-LLM/skippy commit, which holds it.
 llama_rev=""
 for pin in skippy/llama_cpp/upstream.txt third_party/llama.cpp/upstream.txt; do
   if llama_rev="$(curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/$pin" 2>/dev/null | tr -d '[:space:]')" && [[ -n $llama_rev ]]; then
@@ -27,11 +27,11 @@ for pin in skippy/llama_cpp/upstream.txt third_party/llama.cpp/upstream.txt; do
 done
 if [[ -z $llama_rev ]]; then
   skippy_rev="$(
-    curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/Cargo.toml" |
-      sed -n 's/^skippy-native-runtime *=.*rev *= *"\([0-9a-f]\{7,\}\)".*/\1/p' | head -n 1
+    curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/scripts/skippy-pin.sh" |
+      sed -n 's/^pin_rev="\([0-9a-f]\{40\}\)"$/\1/p' | head -n 1
   )"
   if [[ -n $skippy_rev ]]; then
-    echo "Skippy $skippy_rev (pinned in Cargo.toml)"
+    echo "Skippy $skippy_rev (pinned in scripts/skippy-pin.sh)"
     llama_rev="$(curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/skippy/$skippy_rev/llama_cpp/upstream.txt" | tr -d '[:space:]')"
   fi
 fi
