@@ -74,6 +74,19 @@
       "gnomeExtensions.arcmenu": "pkgs/desktops/gnome/extensions/arcmenu/default.nix"
     }
   },
+  "google-colab-cli": {
+    "pr": 592096,
+    "owner": "ryota2357",
+    "repo": "nixpkgs",
+    "rev": "dd5f5c4e8a3e8f25614971f0b6ec1f117007f2c7",
+    "narHash": "sha256-c7At7qc8Omxz+T+0uR7UNFYEb+y+kcxicjLJBELuxOg=",
+    "attrs": [
+      "google-colab-cli"
+    ],
+    "pythonPackages": [
+      "jupyter-mimetypes"
+    ]
+  },
   "mesh-llm": {
     "pr": 571722,
     "owner": "kleinbem",
