@@ -58,6 +58,7 @@ jobs:
       - name: Run updater
         id: update
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VERIFY: ${{ inputs.verify && '1' || '' }}
         run: |
           ./scripts/update-buzz-app-preview.sh
@@ -143,14 +144,18 @@ jobs:
           Opened by the update-buzz-app-preview workflow.
           EOF
 
-          # An open PR from an earlier run keeps its number.
-          gh pr create \
+          # An open PR from an earlier run keeps its number and gets the new text.
+          if ! gh pr create \
             --title "chore(buzz-app-preview): update to $TAG" \
             --body-file "$body" \
             --head "$branch" \
             --base main \
             --label automated \
-            --label dependencies || true
+            --label dependencies; then
+            gh pr edit "$branch" \
+              --title "chore(buzz-app-preview): update to $TAG" \
+              --body-file "$body"
+          fi
 
           pr=$(gh pr view "$branch" --json number --jq .number)
           [[ $pr =~ ^[0-9]+$ ]] || { echo "::error::no PR for $branch"; exit 1; }

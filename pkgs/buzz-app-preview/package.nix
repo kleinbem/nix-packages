@@ -33,7 +33,7 @@ buzz-app.overrideAttrs (
       builtins.replaceStrings
         [ "--replace-fail /usr/bin/printenv" ]
         [ "--replace-quiet /usr/bin/printenv" ]
-        old.postPatch;
+        (old.postPatch or "");
     cargoDeps = rustPlatform.fetchCargoVendor {
       name = "buzz-app-${info.version}-vendor";
       inherit src;
