@@ -83,11 +83,15 @@ let
           builtins.match ''.*pin_rev="([0-9a-f]{40})".*'' (builtins.readFile pinScript)
         else
           null;
+      # Branch commits before the release layout pinned Skippy as a git dependency.
+      cargoRev = meshCargo.workspace.dependencies.skippy-native-runtime.rev or null;
       skippyRev =
         if pinRev != null then
           builtins.head pinRev
+        else if cargoRev != null then
+          cargoRev
         else
-          throw "MeshLLM ${rev} has neither llama.cpp upstream.txt nor a Skippy pin in scripts/skippy-pin.sh";
+          throw "MeshLLM ${rev} has neither llama.cpp upstream.txt nor a Skippy pin (scripts/skippy-pin.sh or Cargo.toml)";
       skippySrc = github "Mesh-LLM" "skippy" skippyRev;
     in
     [

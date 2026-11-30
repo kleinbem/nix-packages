@@ -30,8 +30,15 @@ if [[ -z $llama_rev ]]; then
     curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/scripts/skippy-pin.sh" |
       sed -n 's/^pin_rev="\([0-9a-f]\{40\}\)"$/\1/p' | head -n 1
   )"
+  # Branch commits before the release layout pinned Skippy as a git dependency.
+  if [[ -z $skippy_rev ]]; then
+    skippy_rev="$(
+      curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/Cargo.toml" |
+        sed -n 's/^skippy-native-runtime *=.*rev *= *"\([0-9a-f]\{7,\}\)".*/\1/p' | head -n 1
+    )"
+  fi
   if [[ -n $skippy_rev ]]; then
-    echo "Skippy $skippy_rev (pinned in scripts/skippy-pin.sh)"
+    echo "Skippy $skippy_rev"
     llama_rev="$(curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/skippy/$skippy_rev/llama_cpp/upstream.txt" | tr -d '[:space:]')"
   fi
 fi
