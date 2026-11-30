@@ -27,7 +27,7 @@ for pin in skippy/llama_cpp/upstream.txt third_party/llama.cpp/upstream.txt; do
 done
 if [[ -z $llama_rev ]]; then
   skippy_rev="$(
-    curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/scripts/skippy-pin.sh" |
+    (curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/scripts/skippy-pin.sh" 2>/dev/null || true) |
       sed -n 's/^pin_rev="\([0-9a-f]\{40\}\)"$/\1/p' | head -n 1
   )"
   # Branch commits before the release layout pinned Skippy as a git dependency.
