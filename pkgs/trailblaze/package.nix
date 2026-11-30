@@ -17,14 +17,14 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "trailblaze";
-  version = "2026.10.30";
+  version = "2026.11.20";
 
   # Upstream ships the CLI as an uber JAR plus a bash launcher (its Homebrew
   # formula installs the same two files). A build from the Kotlin/Gradle
   # sources is the next step for nixpkgs.
   src = fetchurl {
     url = "https://github.com/block/trailblaze/releases/download/v${finalAttrs.version}/trailblaze.jar";
-    hash = "sha256-AhjFGTVHCjHClqa45vFeAqZGm6zhG3sbEh/qKztZtp8=";
+    hash = "sha256-0PikH3PLnIhHkj46rf8mNpkoE7XMy113Ap5qZRmMfrc=";
   };
 
   launcher = fetchurl {
