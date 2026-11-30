@@ -26,7 +26,7 @@ buzz-app.overrideAttrs (
   {
     inherit (info) version;
     inherit src;
-    patches = lib.subtractLists (old.cargoPatches or [ ]) old.patches ++ cargoPatches;
+    patches = lib.subtractLists (old.cargoPatches or [ ]) (old.patches or [ ]) ++ cargoPatches;
     # Newer tags may already run printenv from PATH
     # (https://github.com/block/buzz-app/pull/2417).
     postPatch =
@@ -45,7 +45,7 @@ buzz-app.overrideAttrs (
       outputHash = info.pnpmHash;
       outputHashAlgo = "sha256";
     };
-    checkFlags = old.checkFlags ++ [
+    checkFlags = (old.checkFlags or [ ]) ++ [
       # Both spawn /usr/bin/printenv; newer than 1.0.6
       # (https://github.com/block/buzz-app/pull/4438).
       "--skip=agent_env::tests::a_bundled_harness_child_sees_its_list"

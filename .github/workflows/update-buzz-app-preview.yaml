@@ -2,7 +2,7 @@ name: "Update buzz-app-preview"
 
 # Moves pkgs/buzz-app-preview/source.json to the newest block/buzz-app release
 # tag (previews come out about daily), builds it with its tests and opens an
-# auto-merged PR. `verify` builds the committed source.json without a PR.
+# auto-merged PR. `verify` only builds the committed source.json.
 
 on:
   schedule:
@@ -32,14 +32,15 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
 
-      - name: Mint GitHub App installation token
+      # Read-only for checkout and the build; app tokens expire after an hour,
+      # so the write token is minted after the build.
+      - name: Mint read-only GitHub App token
         id: app-token
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
+          permission-contents: read
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,8 +69,19 @@ jobs:
               echo "changed=true"
               echo "tag=$(jq -r .tag pkgs/buzz-app-preview/source.json)"
               echo "match=$(jq -r .meshMatch pkgs/buzz-app-preview/source.json)"
+              echo "drv=$(nix eval --raw .#buzz-app-preview.drvPath)"
             } >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Mint write GitHub App token
+        id: pr-token
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
 
       # Server-side commit (createCommitOnBranch): signed by the GitHub App, as
       # main's required signatures need.
@@ -77,14 +89,28 @@ jobs:
         id: cpr
         if: steps.update.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.pr-token.outputs.token }}
           TAG: ${{ steps.update.outputs.tag }}
           MATCH: ${{ steps.update.outputs.match }}
+          TESTED_DRV: ${{ steps.update.outputs.drv }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           branch="auto-update/buzz-app-preview"
           main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+
+          # Main may have moved during the build: publish only if the package
+          # there is the derivation that was built and tested.
+          if [[ $main_sha != "$GITHUB_SHA" ]]; then
+            git fetch --depth=1 "https://github.com/$REPO" "$main_sha"
+            git worktree add --detach "$RUNNER_TEMP/main" "$main_sha"
+            cp pkgs/buzz-app-preview/source.json "$RUNNER_TEMP/main/pkgs/buzz-app-preview/source.json"
+            drv=$(nix eval --raw "$RUNNER_TEMP/main#buzz-app-preview.drvPath")
+            if [[ $drv != "$TESTED_DRV" ]]; then
+              echo "::warning::main moved to $main_sha and changes buzz-app-preview; not publishing, the next run rebuilds"
+              exit 0
+            fi
+          fi
 
           if gh api "repos/$REPO/git/ref/heads/$branch" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$REPO/git/refs/heads/$branch" -f sha="$main_sha" -F force=true >/dev/null
@@ -117,6 +143,7 @@ jobs:
           Opened by the update-buzz-app-preview workflow.
           EOF
 
+          # An open PR from an earlier run keeps its number.
           gh pr create \
             --title "chore(buzz-app-preview): update to $TAG" \
             --body-file "$body" \
@@ -125,12 +152,14 @@ jobs:
             --label automated \
             --label dependencies || true
 
-          echo "pull-request-number=$(gh pr view "$branch" --json number --jq .number)" >> "$GITHUB_OUTPUT"
+          pr=$(gh pr view "$branch" --json number --jq .number)
+          [[ $pr =~ ^[0-9]+$ ]] || { echo "::error::no PR for $branch"; exit 1; }
+          echo "pull-request-number=$pr" >> "$GITHUB_OUTPUT"
 
       - name: Auto-merge
         if: steps.update.outputs.changed == 'true' && steps.cpr.outputs.pull-request-number != ''
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.pr-token.outputs.token }}
           PR: ${{ steps.cpr.outputs.pull-request-number }}
         run: |
           gh pr merge "$PR" --squash --delete-branch --auto \

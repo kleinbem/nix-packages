@@ -5,7 +5,7 @@
 #
 # Usage:  ./scripts/update-buzz-app-preview.sh
 #   NO_BUILD=1  learn the hashes only (the full build is heavy: CI)
-#   VERIFY=1    build the current source.json even when it is up to date
+#   VERIFY=1    only build the committed source.json
 # Deps:   bash, curl, jq, nix
 set -euo pipefail
 
@@ -19,9 +19,10 @@ err() {
   exit 1
 }
 
-# Releases come newest first; drafts aren't listed without a token.
-tag="$(curl -fsSL "https://api.github.com/repos/block/buzz-app/releases?per_page=10" |
-  jq -r '[.[] | select(.draft | not)][0].tag_name')"
+# Releases come newest first; drafts aren't listed without a token, and the
+# updater feeds (stable-feed, preview-feed) are releases too.
+tag="$(curl -fsSL "https://api.github.com/repos/block/buzz-app/releases?per_page=30" |
+  jq -r '[.[] | select((.draft | not) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+")))][0].tag_name')"
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || err "unexpected newest tag: $tag"
 version="${tag#v}"
 
@@ -31,9 +32,13 @@ build() {
   nix build --no-link -L "$attr" || err "buzz-app-preview $(jq -r .tag "$json") does not build"
 }
 
+if [[ -n ${VERIFY:-} ]]; then
+  log "building the committed $(jq -r .tag "$json")"
+  build
+  exit 0
+fi
 if [[ $(jq -r .tag "$json") == "$tag" && $(jq -r .pnpmHash "$json") == sha256-* ]]; then
   log "already at $tag"
-  [[ -n ${VERIFY:-} ]] && build
   exit 0
 fi
 log "updating to $tag"
@@ -55,8 +60,8 @@ hash="$(nix hash convert --hash-algo sha256 --to sri "$hash")"
 
 backup="$(mktemp)"
 cp "$json" "$backup"
-# A left-over empty hash would make the next run rebuild; restore on any exit
-# until both hashes are known.
+# Restore on any exit until the build passed, so a retry builds again instead
+# of finding the tag already current.
 trap 'cp "$backup" "$json"; rm -f "$backup"' EXIT
 jq --arg v "$version" --arg t "$tag" --arg h "$hash" --argjson m "$match" \
   '.version = $v | .tag = $t | .hash = $h | .cargoHash = "" | .pnpmHash = "" | .meshMatch = $m' \
@@ -76,7 +81,7 @@ cargo="$(learn cargoDeps)"
 jq --arg c "$cargo" '.cargoHash = $c' "$json" >"$json.tmp" && mv "$json.tmp" "$json"
 pnpm="$(learn pnpmDeps)"
 jq --arg p "$pnpm" '.pnpmHash = $p' "$json" >"$json.tmp" && mv "$json.tmp" "$json"
-trap 'rm -f "$backup"' EXIT
 
 build
+trap 'rm -f "$backup"' EXIT
 log "buzz-app-preview is at $tag"
