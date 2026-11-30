@@ -9,16 +9,16 @@
 # Upstream has no releases or tags yet; the version is the commit's date.
 buildGoModule (finalAttrs: {
   pname = "codecrucible";
-  version = "0-unstable-2026-11-05";
+  version = "0-unstable-2026-11-25";
 
   src = fetchFromGitHub {
     owner = "block";
     repo = "codecrucible";
-    rev = "22db6e2c9935e8d52154da965e996ea49294076e";
-    hash = "sha256-i4xDkKNIsJ+j2iJ0TA6jxzLgit8IzFX7kGclSvPuIMs=";
+    rev = "80c34641d463ffeb17c0b1c3f5a0bb3baa74939c";
+    hash = "sha256-ZkJJ2DmIB8R+trbTUQ4FW3gDxP0LzcuMOi6YDK/dtyM=";
   };
 
-  vendorHash = "sha256-ixHwMQf9cB2yWDbaxgWjobReUojj5hMMAKzZDDzG5iM=";
+  vendorHash = "sha256-4XgDt201Tt3b3qKZV989fVvPZbuLhir7Z2FinOpx+V4=";
 
   # The prompt templates aren't embedded: without --prompts-dir the scanner
   # looks for prompts/default in the working directory only, which an
