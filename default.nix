@@ -94,6 +94,12 @@ prPackages
   # Agent Control Protocol (ACP) bridge for the Buzz workspace.
   buzz-acp = pkgs.callPackage ./pkgs/buzz-acp/package.nix { };
 
+  # Buzz desktop app (nixpkgs#577918's buzz-app) at the newest release tag,
+  # previews included.
+  buzz-app-preview = pkgs.callPackage ./pkgs/buzz-app-preview/package.nix {
+    inherit (prPackages) buzz-app;
+  };
+
   # Git prepare-commit-msg hook that adds AI agent attribution (block/aittributor).
   # In nixpkgs form (by-name package.nix) for a later nixpkgs PR.
   aittributor = pkgs.callPackage ./pkgs/aittributor/package.nix { };
