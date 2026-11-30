@@ -31,7 +31,8 @@ let
 
   # Pre-split MeshLLM carries llama.cpp's pin in-tree (third_party/llama.cpp
   # before 0.79, skippy/llama_cpp after); post-split (Mesh-LLM/mesh-llm#3193)
-  # drops skippy/ and pins Mesh-LLM/skippy in Cargo.toml instead.
+  # drops skippy/ and pins the Mesh-LLM/skippy release commit in
+  # scripts/skippy-pin.sh, with the crates from crates.io.
   llamaPins = builtins.filter builtins.pathExists [
     "${meshLlmSrc}/skippy/llama_cpp/upstream.txt"
     "${meshLlmSrc}/third_party/llama.cpp/upstream.txt"
@@ -76,10 +77,21 @@ let
 
   postSplitOverlays =
     let
-      skippyDep = meshCargo.workspace.dependencies.skippy-native-runtime or { };
+      pinScript = "${meshLlmSrc}/scripts/skippy-pin.sh";
+      pinRev =
+        if builtins.pathExists pinScript then
+          builtins.match ''.*pin_rev="([0-9a-f]{40})".*'' (builtins.readFile pinScript)
+        else
+          null;
+      # Branch commits before the release layout pinned Skippy as a git dependency.
+      cargoRev = meshCargo.workspace.dependencies.skippy-native-runtime.rev or null;
       skippyRev =
-        skippyDep.rev
-          or (throw "MeshLLM ${rev} has neither llama.cpp upstream.txt nor a skippy-native-runtime rev in Cargo.toml");
+        if pinRev != null then
+          builtins.head pinRev
+        else if cargoRev != null then
+          cargoRev
+        else
+          throw "MeshLLM ${rev} has neither llama.cpp upstream.txt nor a Skippy pin (scripts/skippy-pin.sh or Cargo.toml)";
       skippySrc = github "Mesh-LLM" "skippy" skippyRev;
     in
     [

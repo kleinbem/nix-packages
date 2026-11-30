@@ -112,6 +112,16 @@ final: prev: {
       (builtins.fromTOML (builtins.readFile "${skippySrc}/Cargo.toml")).workspace.package.version;
     src = skippySrc;
     cargoDeps = final.rustPlatform.importCargoLock { lockFile = "${skippySrc}/Cargo.lock"; };
+    # Skippy after v0.80.5 pulls in tokenizers' onig feature on Darwin.
+    buildInputs =
+      (old.buildInputs or [ ]) ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma;
+    # Local resource planning now asks the runtime for its devices, and these
+    # tests never load one in a dynamic build (tracking: kleinbem/nix-packages#378).
+    checkFlags = (old.checkFlags or [ ]) ++ [
+      "--skip=local_model::tests::local_model_passes_projector_to_shared_stage"
+      "--skip=local_model::tests::local_model_uses_verified_identity_and_shared_stage_options"
+      "--skip=multi_model::tests::cached_hub_reference_and_local_path_get_the_same_ids_as_single_serve"
+    ];
     postInstall =
       builtins.replaceStrings
         [ "MESH_LLM_NATIVE_RUNTIME_BUNDLE_DIR" ]
@@ -124,6 +134,8 @@ final: prev: {
       (builtins.fromTOML (builtins.readFile "${skippySrc}/Cargo.toml")).workspace.package.version;
     src = skippySrc;
     cargoDeps = final.rustPlatform.importCargoLock { lockFile = "${skippySrc}/Cargo.lock"; };
+    buildInputs =
+      (old.buildInputs or [ ]) ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma;
     postPatch = builtins.replaceStrings [ "skippy/crates/" ] [ "crates/" ] (old.postPatch or "");
     postInstall =
       builtins.replaceStrings
