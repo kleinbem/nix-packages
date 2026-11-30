@@ -116,7 +116,7 @@ final: prev: {
     buildInputs =
       (old.buildInputs or [ ]) ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma;
     # Local resource planning now asks the runtime for its devices, and these
-    # tests never load one in a dynamic build (upstream: Mesh-LLM/skippy, after v0.80.5).
+    # tests never load one in a dynamic build (tracking: kleinbem/nix-packages#378).
     checkFlags = (old.checkFlags or [ ]) ++ [
       "--skip=local_model::tests::local_model_passes_projector_to_shared_stage"
       "--skip=local_model::tests::local_model_uses_verified_identity_and_shared_stage_options"
