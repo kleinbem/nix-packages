@@ -115,8 +115,9 @@ final: prev: {
     # Skippy after v0.80.5 pulls in tokenizers' onig feature on Darwin.
     buildInputs =
       (old.buildInputs or [ ]) ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma;
-    # Local resource planning now asks the runtime for its devices, and these
-    # tests never load one in a dynamic build (tracking: kleinbem/nix-packages#378).
+    # WORKAROUND(skippy): upstream: Mesh-LLM/skippy#293 (tracking: kleinbem/nix-packages#378)
+    # Local resource planning asks the runtime for its devices, and these
+    # tests never load one in a dynamic build. Drop once Mesh-LLM/skippy#293 lands.
     checkFlags = (old.checkFlags or [ ]) ++ [
       "--skip=local_model::tests::local_model_passes_projector_to_shared_stage"
       "--skip=local_model::tests::local_model_uses_verified_identity_and_shared_stage_options"
