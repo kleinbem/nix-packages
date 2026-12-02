@@ -51,16 +51,6 @@
       "buzz-relay": "nixos/modules/services/networking/buzz-relay.nix"
     }
   },
-  "garage-ui": {
-    "pr": 580190,
-    "owner": "kleinbem",
-    "repo": "nixpkgs",
-    "rev": "d1ab63ede384d95074f7e8a7b29f84515a2111d9",
-    "narHash": "sha256-TYLEQrtmeBIAkZwzH5zuhdBGXTijXoUDRQ49fyMH/fA=",
-    "attrs": [
-      "garage-ui"
-    ]
-  },
   "gnomeExtensions.arcmenu": {
     "pr": 588459,
     "owner": "kleinbem",
