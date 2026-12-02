@@ -19,16 +19,6 @@ err() {
   exit 1
 }
 
-# Releases come newest first; drafts aren't listed without a token, and the
-# updater feeds (stable-feed, preview-feed) are releases too.
-# A token (CI passes one) avoids the shared runner IP's anonymous rate limit.
-auth=()
-[[ -n ${GH_TOKEN:-} ]] && auth=(-H "Authorization: Bearer $GH_TOKEN")
-tag="$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/block/buzz-app/releases?per_page=30" |
-  jq -r '[.[] | select((.draft | not) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+")))][0].tag_name')"
-[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || err "unexpected newest tag: $tag"
-version="${tag#v}"
-
 build() {
   [[ -n ${NO_BUILD:-} ]] && return
   # The full build runs upstream's tests and the package's install checks.
@@ -40,6 +30,16 @@ if [[ -n ${VERIFY:-} ]]; then
   build
   exit 0
 fi
+# Releases come newest first; drafts aren't listed without a token, and the
+# updater feeds (stable-feed, preview-feed) are releases too.
+# A token (CI passes one) avoids the shared runner IP's anonymous rate limit.
+auth=()
+[[ -n ${GH_TOKEN:-} ]] && auth=(-H "Authorization: Bearer $GH_TOKEN")
+tag="$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/block/buzz-app/releases?per_page=30" |
+  jq -r '[.[] | select((.draft | not) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+")))][0].tag_name')"
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || err "unexpected newest tag: $tag"
+version="${tag#v}"
+
 if [[ $(jq -r .tag "$json") == "$tag" && $(jq -r .pnpmHash "$json") == sha256-* ]]; then
   log "already at $tag"
   exit 0
