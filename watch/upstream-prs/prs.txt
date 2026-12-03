@@ -1,0 +1,45 @@
+# Upstream PRs and issues to watch: one owner/repo#number per line.
+# A weekly look is enough; the agent sessions watch the active ones closely.
+#
+# Fixes our packages or holds wait on (each removes a workaround once released):
+Mesh-LLM/mesh-llm#3025
+Mesh-LLM/mesh-llm#3042
+Mesh-LLM/mesh-llm-python-sdk#6
+Mesh-LLM/skippy#170
+Mesh-LLM/skippy#171
+# Not ours: vendored as patches in skippy-native-runtime.
+ggml-org/llama.cpp#26103
+# Not ours: the fixes behind nix-detour-fleet's holds.
+# fastmcp (agent-task-queue, oterm):
+NixOS/nixpkgs#563493
+# posthog (aider-chat, open-webui):
+NixOS/nixpkgs#578265
+# gimp3-mcp on mcp 2 (our draft; we build on mcp_1 meanwhile):
+tifyr/gimp3-mcp#2
+#
+# Our nixpkgs PRs:
+NixOS/nixpkgs#574877
+NixOS/nixpkgs#577918
+NixOS/nixpkgs#580616
+NixOS/nixpkgs#580909
+NixOS/nixpkgs#581182
+NixOS/nixpkgs#581183
+NixOS/nixpkgs#582939
+NixOS/nixpkgs#583562
+NixOS/nixpkgs#584498
+NixOS/nixpkgs#584499
+NixOS/nixpkgs#585881
+NixOS/nixpkgs#587433
+#
+# Buzz:
+block/buzz#8071
+# buzz-app workarounds in nixpkgs (#577918) wait on these.
+block/buzz-app#1778
+block/buzz-app#1779
+block/buzz-app#1780
+block/buzz-app#1781
+block/buzz-app#1961
+block/buzz-app#2376
+block/buzz-app#2417
+block/buzz-app#4209
+block/buzz-app#4210
