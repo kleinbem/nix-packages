@@ -1,0 +1,171 @@
+name: "Update buzz-app-preview"
+
+# Moves pkgs/buzz-app-preview/source.json to the newest block/buzz-app release
+# tag (previews come out about daily), builds it with its tests and opens an
+# auto-merged PR. `verify` only builds the committed source.json.
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      verify:
+        description: Build the committed source.json even when it is current (no PR)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-buzz-app-preview
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: "Bump source.json & open PR"
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Read-only for checkout and the build; app tokens expire after an hour,
+      # so the write token is minted after the build.
+      - name: Mint read-only GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: read
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
+
+      - name: Set up Nix
+        uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          nix-path: nixpkgs=channel:nixos-unstable
+          netbird-setup-key: ${{ secrets.NETBIRD_SETUP_KEY_EPHEMERAL }}
+          attic-token: ${{ secrets.ATTIC_PULL_TOKEN }}
+
+      - name: Run updater
+        id: update
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERIFY: ${{ inputs.verify && '1' || '' }}
+        run: |
+          ./scripts/update-buzz-app-preview.sh
+
+          if git diff HEAD --quiet -- pkgs/buzz-app-preview/source.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "changed=true"
+              echo "tag=$(jq -r .tag pkgs/buzz-app-preview/source.json)"
+              echo "match=$(jq -r .meshMatch pkgs/buzz-app-preview/source.json)"
+              echo "drv=$(nix eval --raw .#buzz-app-preview.drvPath)"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint write GitHub App token
+        id: pr-token
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Server-side commit (createCommitOnBranch): signed by the GitHub App, as
+      # main's required signatures need.
+      - name: Open PR
+        id: cpr
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.pr-token.outputs.token }}
+          TAG: ${{ steps.update.outputs.tag }}
+          MATCH: ${{ steps.update.outputs.match }}
+          TESTED_DRV: ${{ steps.update.outputs.drv }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="auto-update/buzz-app-preview"
+          main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+
+          # Main may have moved during the build: publish only if the package
+          # there is the derivation that was built and tested.
+          if [[ $main_sha != "$GITHUB_SHA" ]]; then
+            git fetch --depth=1 "https://github.com/$REPO" "$main_sha"
+            git worktree add --detach "$RUNNER_TEMP/main" "$main_sha"
+            cp pkgs/buzz-app-preview/source.json "$RUNNER_TEMP/main/pkgs/buzz-app-preview/source.json"
+            drv=$(nix eval --raw "$RUNNER_TEMP/main#buzz-app-preview.drvPath")
+            if [[ $drv != "$TESTED_DRV" ]]; then
+              echo "::warning::main moved to $main_sha and changes buzz-app-preview; not publishing, the next run rebuilds"
+              exit 0
+            fi
+          fi
+
+          if gh api "repos/$REPO/git/ref/heads/$branch" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/$branch" -f sha="$main_sha" -F force=true >/dev/null
+          else
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$main_sha" >/dev/null
+          fi
+
+          jq -n \
+            --arg repo "$REPO" \
+            --arg branch "$branch" \
+            --arg sha "$main_sha" \
+            --arg headline "chore(buzz-app-preview): update to $TAG" \
+            --arg content "$(base64 -w0 pkgs/buzz-app-preview/source.json)" \
+            --arg query 'mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }' \
+            '{query: $query, variables: {input: {
+                branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+                message: {headline: $headline},
+                expectedHeadOid: $sha,
+                fileChanges: {additions: [{path: "pkgs/buzz-app-preview/source.json", contents: $content}]}
+            }}}' | gh api graphql --input -
+
+          body="$(mktemp)"
+          cat > "$body" <<EOF
+          Moves \`buzz-app-preview\` to [block/buzz-app $TAG](https://github.com/block/buzz-app/releases/tag/$TAG).
+          MeshLLM matches nixpkgs' (drops the 0.80 patch): $MATCH.
+
+          Built with its tests on x86_64-linux before this PR was opened: $RUN_URL
+
+          ---
+          Opened by the update-buzz-app-preview workflow.
+          EOF
+
+          # An open PR from an earlier run keeps its number and gets the new text.
+          if ! gh pr create \
+            --title "chore(buzz-app-preview): update to $TAG" \
+            --body-file "$body" \
+            --head "$branch" \
+            --base main \
+            --label automated \
+            --label dependencies; then
+            gh pr edit "$branch" \
+              --title "chore(buzz-app-preview): update to $TAG" \
+              --body-file "$body"
+          fi
+
+          pr=$(gh pr view "$branch" --json number --jq .number)
+          [[ $pr =~ ^[0-9]+$ ]] || { echo "::error::no PR for $branch"; exit 1; }
+          echo "pull-request-number=$pr" >> "$GITHUB_OUTPUT"
+
+      - name: Auto-merge
+        if: steps.update.outputs.changed == 'true' && steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.pr-token.outputs.token }}
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+        run: |
+          gh pr merge "$PR" --squash --delete-branch --auto \
+            || gh pr merge "$PR" --squash --delete-branch
