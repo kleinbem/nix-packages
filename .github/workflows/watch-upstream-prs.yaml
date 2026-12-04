@@ -40,7 +40,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ inputs.since }}
-        run: watch/upstream-prs/run.sh | tee report.md
+        run: |
+          set -o pipefail
+          watch/upstream-prs/run.sh | tee report.md
 
       - name: Report
         if: steps.check.outputs.changed == 'true'

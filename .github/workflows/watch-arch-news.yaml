@@ -34,7 +34,9 @@ jobs:
       - name: Check the feed
         env:
           DAYS: ${{ inputs.days || '3' }}
-        run: watch/arch-news/run.sh | tee items.tsv
+        run: |
+          set -o pipefail
+          watch/arch-news/run.sh | tee items.tsv
 
       - name: Open an issue per new item
         env:
@@ -43,8 +45,8 @@ jobs:
           while IFS=$'\t' read -r title link; do
             [[ -z $title ]] && continue
             issue_title="Arch news: $title"
-            if gh issue list --state all --search "in:title \"$issue_title\"" --json title \
-                --jq '.[].title' | grep -qxF "$issue_title"; then
+            existing=$(gh issue list --state all --search "in:title \"$issue_title\"" --json title --jq '.[].title')
+            if grep -qxF "$issue_title" <<<"$existing"; then
               continue
             fi
             gh issue create --title "$issue_title" \
