@@ -33,6 +33,7 @@ jobs:
           # App token, not GITHUB_TOKEN: the App can open and merge PRs whatever
           # the repo's Actions PR setting, and its PRs trigger other workflows.
           token: ${{ steps.app-token.outputs.token }}
+          ref: main
           persist-credentials: false
 
       - uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
@@ -67,29 +68,39 @@ jobs:
 
       # Commits through createCommitOnBranch so GitHub signs the commit;
       # main requires signed commits, and a local `git commit` would be unsigned.
+      - name: Mint fresh publication token
+        id: pub-token
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Open PR
         id: cpr
         if: steps.update.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.pub-token.outputs.token }}
           APP_VER: ${{ steps.update.outputs.app }}
           IDE_VER: ${{ steps.update.outputs.ide }}
           CLI_VER: ${{ steps.update.outputs.cli }}
         run: |
           BRANCH_NAME="auto-update/antigravity"
           REPO="${{ github.repository }}"
-          MAIN_SHA=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          BASE_SHA=$(git rev-parse HEAD)
 
           if gh api "repos/$REPO/git/ref/heads/$BRANCH_NAME" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$REPO/git/refs/heads/$BRANCH_NAME" -f sha="$MAIN_SHA" -F force=true >/dev/null
+            gh api -X PATCH "repos/$REPO/git/refs/heads/$BRANCH_NAME" -f sha="$BASE_SHA" -F force=true >/dev/null
           else
-            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH_NAME" -f sha="$MAIN_SHA" >/dev/null
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH_NAME" -f sha="$BASE_SHA" >/dev/null
           fi
 
           jq -n \
             --arg repo "$REPO" \
             --arg branch "$BRANCH_NAME" \
-            --arg sha "$MAIN_SHA" \
+            --arg sha "$BASE_SHA" \
             --arg headline "chore: update antigravity (app ${APP_VER}, ide ${IDE_VER}, cli ${CLI_VER})" \
             --arg content "$(base64 -w0 pkgs/antigravity/versions.json)" \
             --arg query 'mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }' \
@@ -125,14 +136,16 @@ jobs:
             --label automated \
             --label antigravity || true
 
-          echo "pull-request-number=$(gh pr view "$BRANCH_NAME" --json number --jq .number)" >> "$GITHUB_OUTPUT"
+          PR_NUM=$(gh pr view "$BRANCH_NAME" --json number --jq .number)
+          [[ -n "$PR_NUM" ]]
+          echo "pull-request-number=$PR_NUM" >> "$GITHUB_OUTPUT"
 
       # The verify build above is the gate. Falls back to a direct merge when
       # auto-merge is refused (disabled, or nothing left to wait for).
       - name: Auto-merge
         if: steps.update.outputs.changed == 'true' && steps.cpr.outputs.pull-request-number != ''
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.pub-token.outputs.token }}
           PR: ${{ steps.cpr.outputs.pull-request-number }}
         run: |
           gh pr merge "$PR" --squash --delete-branch --auto \

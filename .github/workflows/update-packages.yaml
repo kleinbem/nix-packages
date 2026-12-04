@@ -29,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
       - uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
       - name: List
@@ -58,6 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
       # The build runs upstream code: only the read-only job token until here.
@@ -108,11 +110,11 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           branch="auto-update/$ATTR"
-          main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          base_sha=$(git rev-parse HEAD)
           if gh api "repos/$REPO/git/ref/heads/$branch" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$REPO/git/refs/heads/$branch" -f sha="$main_sha" -F force=true >/dev/null
+            gh api -X PATCH "repos/$REPO/git/refs/heads/$branch" -f sha="$base_sha" -F force=true >/dev/null
           else
-            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$main_sha" >/dev/null
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$base_sha" >/dev/null
           fi
 
           # Files go through temp files: argv can't hold a large base64 blob.
@@ -121,7 +123,7 @@ jobs:
             base64 -w0 "$f" | jq -Rs --arg p "$f" '{path: $p, contents: .}'
           done | jq -s . > "$additions"
           jq -n \
-            --arg repo "$REPO" --arg branch "$branch" --arg sha "$main_sha" \
+            --arg repo "$REPO" --arg branch "$branch" --arg sha "$base_sha" \
             --arg headline "$TITLE" --slurpfile additions "$additions" \
             --arg query 'mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }' \
             '{query: $query, variables: {input: {
@@ -135,8 +137,11 @@ jobs:
             "nix-update built it (and ran passthru.tests, if any) on the runner." \
             "🤖 Opened by the update-packages workflow.")
           open=$(gh pr list -R "$REPO" --head "$branch" --state open --json number --jq length)
-          [[ $open != 0 ]] ||
+          if [[ $open != 0 ]]; then
+            gh pr edit "$branch" -R "$REPO" --title "$TITLE" --body "$body"
+          else
             gh pr create -R "$REPO" --title "$TITLE" --body "$body" \
               --head "$branch" --base main --label automated
+          fi
           gh pr merge "$branch" -R "$REPO" --squash --delete-branch --auto ||
             gh pr merge "$branch" -R "$REPO" --squash --delete-branch
