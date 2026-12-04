@@ -32,6 +32,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # the sandbox (the install output is patched by fixupPhase anyway).
   postPatch = ''
     patchShebangs anchors test
+    substituteInPlace anchors \
+      --replace-fail \
+        'rm -rf "''${target_dir}"' \
+        $'[ -d "''${target_dir}" ] && [ ! -L "''${target_dir}" ] && chmod -R u+w "''${target_dir}"\n  rm -rf "''${target_dir}"' \
+      --replace-fail \
+        'cp -R "''${SKILL_SOURCE}" "''${target_dir}"' \
+        $'cp -R "''${SKILL_SOURCE}" "''${target_dir}"\n  chmod -R u+w "''${target_dir}"'
   '';
 
   # The upstream test suite drives the CLI against fixtures.

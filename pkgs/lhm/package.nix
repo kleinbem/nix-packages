@@ -24,6 +24,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   nativeBuildInputs = [ makeBinaryWrapper ];
 
+  # `wrapProgram` moves the binary to `.lhm-wrapped`; make `lhm install` record
+  # the public `$out/bin/lhm` wrapper so installed hooks inherit git/lefthook on PATH.
+  postPatch = ''
+    substituteInPlace src/main.rs \
+      --replace-fail \
+        'let binary = env::current_exe().expect("cannot determine lhm binary path");' \
+        'let binary = std::path::PathBuf::from(concat!(env!("out"), "/bin/lhm"));'
+  '';
+
   # The integration tests create git repositories and run the merged hooks.
   nativeCheckInputs = [
     git

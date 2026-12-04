@@ -323,9 +323,9 @@ let
       if systemd-run --user --scope --quiet -p MemoryHigh=16G true 2>/dev/null; then
         exec systemd-run --user --scope --quiet \
           -p MemoryHigh=16G -p MemoryMax=24G -p TasksMax=8192 -p OOMPolicy=continue \
-          ${antigravity-unwrapped}/lib/${pname}/${binaryRelPath} ${lib.optionalString isIde "--user-data-dir=$HOME/.antigravity-ide"} "$@"
+          ${antigravity-unwrapped}/lib/${pname}/${binaryRelPath} ${lib.optionalString isIde ''--user-data-dir="$HOME/.antigravity-ide"''} "$@"
       fi
-      exec ${antigravity-unwrapped}/lib/${pname}/${binaryRelPath} ${lib.optionalString isIde "--user-data-dir=$HOME/.antigravity-ide"} "$@"
+      exec ${antigravity-unwrapped}/lib/${pname}/${binaryRelPath} ${lib.optionalString isIde ''--user-data-dir="$HOME/.antigravity-ide"''} "$@"
     '';
 
     inherit meta;
@@ -505,8 +505,21 @@ let
     installPhase = ''
       runHook preInstall
 
-      mkdir -p $out/Applications
+      mkdir -p $out/Applications $out/bin
       cp -r *.app $out/Applications/
+      app_bin=""
+      for candidate in "$out"/Applications/*.app/Contents/MacOS/*; do
+        if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+          app_bin="$candidate"
+          break
+        fi
+      done
+      test -n "$app_bin"
+      cat <<EOF > "$out/bin/${desktopIcon}"
+      #!/bin/sh
+      exec "$app_bin" ${lib.optionalString isIde ''--user-data-dir="\$HOME/.antigravity-ide"''} "\$@"
+      EOF
+      chmod +x "$out/bin/${desktopIcon}"
 
       runHook postInstall
     '';
