@@ -1,0 +1,100 @@
+{
+  "amp-acp": {
+    "pr": 584499,
+    "owner": "kleinbem",
+    "repo": "nixpkgs",
+    "rev": "d963ea62f68241a0f109d695638bd6a4c5e9803c",
+    "narHash": "sha256-OqJU7YsHFrwthCuehN3F9vm2xZH20b0pd7v8EGqZfJU=",
+    "attrs": [
+      "amp-acp"
+    ]
+  },
+  "berd": {
+    "pr": 580616,
+    "owner": "kleinbem",
+    "repo": "nixpkgs",
+    "rev": "33890833f82aee9b09cdf938ae7b7a297255ccd0",
+    "narHash": "sha256-W7uMd5DV6l3vIX+vlA9tF7VZdqAJe8cs13ybt9VSb2M=",
+    "attrs": [
+      "berd"
+    ],
+    "scope": [
+      "block-catch"
+    ]
+  },
+  "buzz-app": {
+    "pr": 577918,
+    "owner": "kleinbem",
+    "repo": "nixpkgs",
+    "rev": "ca9dabb3394ababede0e897a0284ba9241290f65",
+    "narHash": "sha256-cfcQMM3eifatjqLaa/s0BjMg/ysgDaCONMOssP00PgA=",
+    "attrs": [
+      "buzz-app"
+    ],
+    "scope": [
+      "skippy-native-runtime"
+    ]
+  },
+  "buzz-relay": {
+    "pr": 574877,
+    "owner": "kleinbem",
+    "repo": "nixpkgs",
+    "rev": "6b050ae45be9e11d6f7d2f78a6184d5cda7a4ef2",
+    "narHash": "sha256-BazKWstJo3BaZD4iTsVGv847U/FDJFBoTsGSw1wTRmA=",
+    "attrs": [
+      "buzz-relay"
+    ],
+    "scope": [
+      "buzz-cli"
+    ],
+    "modules": {
+      "buzz-relay": "nixos/modules/services/networking/buzz-relay.nix"
+    }
+  },
+  "gnomeExtensions.arcmenu": {
+    "pr": 588459,
+    "owner": "kleinbem",
+    "repo": "nixpkgs",
+    "rev": "e322e702bddf87be50b8a581f4340df015d6845e",
+    "narHash": "sha256-99IIjc2gVnj5JYpQVlYen+twa7ur7sv18n8HejFnf5w=",
+    "attrs": [
+      "gnomeExtensions.arcmenu"
+    ],
+    "paths": {
+      "gnomeExtensions.arcmenu": "pkgs/desktops/gnome/extensions/arcmenu/default.nix"
+    }
+  },
+  "google-colab-cli": {
+    "pr": 592096,
+    "owner": "ryota2357",
+    "repo": "nixpkgs",
+    "rev": "dd5f5c4e8a3e8f25614971f0b6ec1f117007f2c7",
+    "narHash": "sha256-c7At7qc8Omxz+T+0uR7UNFYEb+y+kcxicjLJBELuxOg=",
+    "attrs": [
+      "google-colab-cli"
+    ],
+    "pythonPackages": [
+      "jupyter-mimetypes"
+    ]
+  },
+  "mesh-llm": {
+    "pr": 571722,
+    "owner": "kleinbem",
+    "repo": "nixpkgs",
+    "rev": "ebf370ca1ef4fabc474db00c6d6f925052184aa1",
+    "narHash": "sha256-TXzcTjWhuHHSY6tSz5fvuwQpQfKbBZAWCeRe3ybNlWo=",
+    "attrs": [
+      "mesh-llm-ffi",
+      "mesh-llm-nodejs",
+      "mesh-llmPlugins",
+      "skippy",
+      "skippy-tools"
+    ],
+    "paths": {
+      "mesh-llmPlugins": "pkgs/by-name/me/mesh-llm/plugins/default.nix"
+    },
+    "pythonPackages": [
+      "mesh-llm"
+    ]
+  }
+}
