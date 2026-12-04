@@ -110,8 +110,8 @@ jobs:
   # only when every platform is green.
   report:
     needs: [plan, build]
-    # A failed plan (upstream main unresolved) is reported too.
-    if: always() && needs.plan.result != 'cancelled'
+    # A failed plan (upstream main unresolved) is reported too; skip cancelled runs and manual custom-rev runs.
+    if: always() && needs.plan.result != 'cancelled' && needs.build.result != 'cancelled' && inputs.mesh_llm_rev == ''
     runs-on: ubuntu-latest
     # Only the report touches issues; build runs upstream main.
     permissions:
