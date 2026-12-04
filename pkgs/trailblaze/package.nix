@@ -7,6 +7,7 @@
   jdk21,
   android-tools,
   coreutils,
+  curl,
   esbuild,
   ffmpeg,
   jq,
@@ -50,6 +51,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         lib.makeBinPath [
           android-tools
           coreutils
+          curl
           esbuild
           ffmpeg
           jq
