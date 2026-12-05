@@ -1,0 +1,48 @@
+name: Pin nixpkgs PR
+# Pins an entry of nixpkgs-prs.json (packages from one of our open nixpkgs
+# PRs) to a commit, through a PR that auto-merges once Check Flake is green.
+# Pin only a commit whose packages are green on nixpkgs-review-gha. The fleet
+# build of the pinned packages is gated in nix-config (build-all).
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Entry in nixpkgs-prs.json (e.g. buzz-app)
+        required: true
+        type: string
+      rev:
+        description: Full commit SHA to pin
+        required: true
+        type: string
+
+# Every step that needs GitHub gets the App token explicitly.
+permissions: {}
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mint GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
+
+      - uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          nix-path: nixpkgs=channel:nixos-unstable
+
+      - uses: kleinbem-dev/nix-detour/pr-pin@92d9d15cdc8945903b261e69e2072acacc2108bd # v0.5.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          name: ${{ inputs.name }}
+          rev: ${{ inputs.rev }}
