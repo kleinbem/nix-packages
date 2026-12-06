@@ -76,25 +76,5 @@
     "pythonPackages": [
       "jupyter-mimetypes"
     ]
-  },
-  "mesh-llm": {
-    "pr": 571722,
-    "owner": "kleinbem",
-    "repo": "nixpkgs",
-    "rev": "ebf370ca1ef4fabc474db00c6d6f925052184aa1",
-    "narHash": "sha256-TXzcTjWhuHHSY6tSz5fvuwQpQfKbBZAWCeRe3ybNlWo=",
-    "attrs": [
-      "mesh-llm-ffi",
-      "mesh-llm-nodejs",
-      "mesh-llmPlugins",
-      "skippy",
-      "skippy-tools"
-    ],
-    "paths": {
-      "mesh-llmPlugins": "pkgs/by-name/me/mesh-llm/plugins/default.nix"
-    },
-    "pythonPackages": [
-      "mesh-llm"
-    ]
   }
 }
