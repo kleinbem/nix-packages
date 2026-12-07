@@ -1,0 +1,130 @@
+name: "Update Langfuse"
+
+# Bumps pkgs/langfuse/default.nix to the latest Langfuse release, builds it
+# and opens a PR. Weekly; dispatch it by hand for an urgent release.
+
+on:
+  schedule:
+    # Sundays 04:00 UTC — offset from Antigravity (Saturday 05:00).
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: "Bump default.nix & open PR"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mint GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Nix
+        uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          nix-path: nixpkgs=channel:nixos-unstable
+
+      - name: Run updater
+        id: update
+        run: |
+          chmod +x scripts/update-langfuse.sh
+          ./scripts/update-langfuse.sh
+          if git diff --quiet pkgs/langfuse/default.nix; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            VER=$(grep -oP 'version = "\K[^"]+' pkgs/langfuse/default.nix | head -1)
+            echo "version=$VER" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Commits through createCommitOnBranch so GitHub signs the commit;
+      # main requires signed commits, and a local `git commit` would be unsigned.
+      - name: Mint fresh publication token
+        id: pub-token
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open PR
+        id: cpr
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.pub-token.outputs.token }}
+          VERSION: ${{ steps.update.outputs.version }}
+        run: |
+          BRANCH_NAME="auto-update/langfuse"
+          REPO="${{ github.repository }}"
+          BASE_SHA=$(git rev-parse HEAD)
+
+          if gh api "repos/$REPO/git/ref/heads/$BRANCH_NAME" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/$BRANCH_NAME" -f sha="$BASE_SHA" -F force=true >/dev/null
+          else
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH_NAME" -f sha="$BASE_SHA" >/dev/null
+          fi
+
+          jq -n \
+            --arg repo "$REPO" \
+            --arg branch "$BRANCH_NAME" \
+            --arg sha "$BASE_SHA" \
+            --arg headline "chore: update langfuse to ${VERSION}" \
+            --arg content "$(base64 -w0 pkgs/langfuse/default.nix)" \
+            --arg query 'mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }' \
+            '{query: $query, variables: {input: {
+                branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+                message: {headline: $headline},
+                expectedHeadOid: $sha,
+                fileChanges: {additions: [{path: "pkgs/langfuse/default.nix", contents: $content}]}
+            }}}' | gh api graphql --input -
+
+          BODY_FILE=$(mktemp)
+          cat > "$BODY_FILE" <<'EOF'
+          ## Langfuse update
+
+          Bumps `pkgs/langfuse/default.nix` to **${{ steps.update.outputs.version }}**.
+          Source hash and pnpm deps hash updated; pnpm major version checked.
+
+          ✅ Full `nix build .#langfuse` passed on the hosted runner.
+
+          ---
+          🤖 Opened automatically by the update-langfuse workflow.
+          EOF
+
+          gh pr create \
+            --title "chore: update langfuse to ${VERSION}" \
+            --body-file "$BODY_FILE" \
+            --head "$BRANCH_NAME" \
+            --base main \
+            --label automated \
+            --label dependencies || true
+
+          PR_NUM=$(gh pr view "$BRANCH_NAME" --json number --jq .number)
+          [[ -n "$PR_NUM" ]]
+          echo "pull-request-number=$PR_NUM" >> "$GITHUB_OUTPUT"
+
+      - name: Auto-merge
+        if: steps.update.outputs.changed == 'true' && steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.pub-token.outputs.token }}
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+        run: |
+          gh pr merge "$PR" --squash --delete-branch --auto \
+            || gh pr merge "$PR" --squash --delete-branch
