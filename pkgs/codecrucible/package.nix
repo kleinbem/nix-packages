@@ -9,13 +9,13 @@
 # Upstream has no releases or tags yet; the version is the commit's date.
 buildGoModule (finalAttrs: {
   pname = "codecrucible";
-  version = "0-unstable-2026-11-25";
+  version = "0-unstable-2026-12-01";
 
   src = fetchFromGitHub {
     owner = "block";
     repo = "codecrucible";
-    rev = "80c34641d463ffeb17c0b1c3f5a0bb3baa74939c";
-    hash = "sha256-ZkJJ2DmIB8R+trbTUQ4FW3gDxP0LzcuMOi6YDK/dtyM=";
+    rev = "5c46ba722f4246c625f47e81c4f570d4e9204b17";
+    hash = "sha256-7v2u/oSJ4MZVhq7eeBwWnGijWy28anidfJn0nadQ46g=";
   };
 
   vendorHash = "sha256-4XgDt201Tt3b3qKZV989fVvPZbuLhir7Z2FinOpx+V4=";
