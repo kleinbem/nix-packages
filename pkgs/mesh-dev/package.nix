@@ -10,16 +10,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "mesh-dev";
-  version = "0.3.0";
+  version = "0.3.1";
 
   src = fetchFromGitHub {
     owner = "kleinbem";
     repo = "mesh-dev-plugin";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-oIvlDJaaefz/duaLxhOBPJ8ppqXi8gHcOs+gj50L7SE=";
+    hash = "sha256-CBB7XyT6Nq5hQqo5nNpngpeLCz50x7fID8z3cnJ/RVw=";
   };
 
-  cargoHash = "sha256-HaNdMbM828jAn2CL5OIGcte1Uelq7QDJAH/fKVoVWL0=";
+  cargoHash = "sha256-aThSOa/3kixzd9cBUolT9xMcb7KonGIB5276WXhwXlA=";
 
   nativeBuildInputs = [
     pkg-config
@@ -33,6 +33,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     mkdir -p $out/share/mesh-dev/suites $out/share/mesh-dev/web-ui
     cp plugin.toml README.md LICENSE $out/share/mesh-dev/
     cp suites/*.toml $out/share/mesh-dev/suites/
+    cp -r fixtures $out/share/mesh-dev/
     cp web-ui/register-mesh-plugin-ui.js $out/share/mesh-dev/web-ui/
   ''
   + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
