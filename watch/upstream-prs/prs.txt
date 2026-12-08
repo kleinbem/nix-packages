@@ -4,6 +4,7 @@
 # Fixes our packages or holds wait on (each removes a workaround once released):
 Mesh-LLM/mesh-llm#3025
 Mesh-LLM/mesh-llm#3042
+Mesh-LLM/mesh-llm#3321
 Mesh-LLM/mesh-llm-python-sdk#6
 Mesh-LLM/skippy#170
 Mesh-LLM/skippy#171
