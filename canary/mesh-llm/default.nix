@@ -106,15 +106,21 @@ let
           };
           cargoTestFlags = [ "--workspace" ];
           checkFlags = [ ];
-          postPatch = (old.postPatch or "") + ''
-            # WORKAROUND(mesh-llm): command_manifest Unix test fixtures hardcode /bin/cat and /bin/sleep (upstream: Mesh-LLM/mesh-llm#3321). Drop once #3321 lands on main.
-            if [ -f mesh/crates/mesh-llm-plugin-manager/src/command_manifest.rs ] \
-              && grep -q '/bin/cat' mesh/crates/mesh-llm-plugin-manager/src/command_manifest.rs; then
-              substituteInPlace mesh/crates/mesh-llm-plugin-manager/src/command_manifest.rs \
-                --replace-fail '/bin/cat' 'cat' \
-                --replace-fail '/bin/sleep' 'sleep'
-            fi
-          '';
+          postPatch =
+            (old.postPatch or "")
+            + "\n"
+            + ''
+              # WORKAROUND(mesh-llm): command_manifest Unix test fixtures hardcode /bin/cat and /bin/sleep (upstream: Mesh-LLM/mesh-llm#3321). Drop once #3321 lands on main.
+              f=mesh/crates/mesh-llm-plugin-manager/src/command_manifest.rs
+              if [ -f "$f" ]; then
+                if grep -q '/bin/cat' "$f"; then
+                  substituteInPlace "$f" --replace-fail '/bin/cat' 'cat'
+                fi
+                if grep -q '/bin/sleep' "$f"; then
+                  substituteInPlace "$f" --replace-fail '/bin/sleep' 'sleep'
+                fi
+              fi
+            '';
           # Skippy's runtime-loading tests moved out of this workspace; leaving
           # MESH_LLM_NATIVE_RUNTIME_BUNDLE_DIR set trips mesh-llm-commands'
           # discovery tests (upstream: Mesh-LLM/mesh-llm#3193).
