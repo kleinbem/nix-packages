@@ -1,8 +1,8 @@
 {
-  "version": "1.0.12-preview.6",
-  "tag": "v1.0.12-preview.6",
-  "hash": "sha256-s/iocktjzhKV+c8JHd+DGZAffJ6Xe9jIsMRXl9NhIbg=",
-  "cargoHash": "sha256-4eTJZ9zfud9+NgnbQEhUfkv6e47BPUyEJUYGpNiySy4=",
-  "pnpmHash": "sha256-3Svk9Abm0+Q3eGL7sTLyPFbTpya6AjBploaspi47r+E=",
+  "version": "1.0.15-preview.7",
+  "tag": "v1.0.15-preview.7",
+  "hash": "sha256-N7ue3txMggWq40UrV1jobgxjgVBAkDd4NUI3OS6OZSI=",
+  "cargoHash": "sha256-RsRguTnX6B92Zkil7+kybVUUcuMXuK+mGQlWd8Wgjkg=",
+  "pnpmHash": "sha256-Gd2CfQuiedjE8Asfqt2YNFsRE2uAWA/NCtVGki5ZOfQ=",
   "meshMatch": false
 }
