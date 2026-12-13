@@ -36,6 +36,7 @@ is everything else the fleet needs.
 | `berd` | Berd, Block's desktop app for AI agents on goose, NixOS/nixpkgs#580616. |
 | `pi-acp` | Agent Client Protocol (ACP) adapter for Pi coding agent, NixOS/nixpkgs#584498. |
 | `amp-acp` | Agent Client Protocol (ACP) adapter for Amp coding agent, NixOS/nixpkgs#584499. |
+| `distrobox` | 1.8.2.6 from r-ryantm's NixOS/nixpkgs#595737: 1.8.2.5 can't create containers with podman 6 (`ro:rslave` volume flag, 89luca89/distrobox#2261). |
 
 ### Everything else
 
