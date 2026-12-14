@@ -69,11 +69,14 @@ The lifecycle of an entry:
    packages of the PR the attributes need but that stay unexported,
    `--module NAME=PATH` for its NixOS modules), in a PR. Always with `--rev`: an
    entry without a pin doesn't evaluate.
-2. **Pin:** to move an entry to a newer commit of its PR, run the *Pin
-   nixpkgs PR* workflow with the entry and a commit whose packages are
-   green on nixpkgs-review-gha. It opens a PR that auto-merges. The daily lock update never moves a pin, so nothing reaches
-   the fleet unless it was pinned on purpose. nix-config's build-all builds
-   the pinned packages with the fleet's nixpkgs before a host installs them.
+2. **Pin:** the *Pin nixpkgs PR* workflow runs daily and moves every entry
+   to its PR's head once that commit has a green nixpkgs-review-gha result
+   triggered by kleinbem (`scripts/stale-nixpkgs-prs.sh`): running
+   review-gha on a commit is what chooses it. Dispatch it with an entry and
+   a commit to pin one by hand. Each pin is a PR that auto-merges. The lock
+   update never moves a pin, so nothing reaches the fleet that wasn't built
+   green on review-gha. nix-config's build-all builds the pinned packages
+   with the fleet's nixpkgs before a host installs them.
 3. **Remove:** the weekly *nixpkgs PRs merged* workflow opens a PR that
    removes an entry once nixpkgs has its packages in the same or a newer
    version. For an entry with modules it's a draft: switch nix-config to
