@@ -25,6 +25,12 @@ on:
 # Every step that needs GitHub gets the App token explicitly.
 permissions: {}
 
+# Runs queue: a dispatch overlapping the daily run would publish a file
+# without the other's pins.
+concurrency:
+  group: pin-nixpkgs-pr
+  cancel-in-progress: false
+
 jobs:
   stale:
     if: ${{ inputs.name == '' }}
