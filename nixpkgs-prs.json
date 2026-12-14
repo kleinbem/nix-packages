@@ -13,8 +13,8 @@
     "pr": 580616,
     "owner": "kleinbem",
     "repo": "nixpkgs",
-    "rev": "33890833f82aee9b09cdf938ae7b7a297255ccd0",
-    "narHash": "sha256-W7uMd5DV6l3vIX+vlA9tF7VZdqAJe8cs13ybt9VSb2M=",
+    "rev": "c4df9caadf9f61d071b4435e13a37468c635181d",
+    "narHash": "sha256-+ymjwyBvu+tSNH2rWJSb0uUyWMjE/BTJBYxerJXN4Yg=",
     "attrs": [
       "berd"
     ],
