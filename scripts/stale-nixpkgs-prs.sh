@@ -14,7 +14,10 @@ entries=$(jq -r 'to_entries[] | select(.value.modules // {} | length == 0) | [.k
 out='[]'
 while IFS=$'\t' read -r name pr upstream rev; do
   [[ -n $name ]] || continue
-  pull=$(gh api "repos/$upstream/pulls/$pr" --jq '[.state, .head.sha] | @tsv')
+  if ! pull=$(gh api "repos/$upstream/pulls/$pr" --jq '[.state, .head.sha] | @tsv'); then
+    echo "$name: can't read $upstream#$pr, skipped" >&2
+    continue
+  fi
   IFS=$'\t' read -r state head <<<"$pull"
   if [[ $state != open || $head == "$rev" ]]; then
     continue

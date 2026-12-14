@@ -40,7 +40,10 @@ jobs:
       - id: find
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "entries=$(scripts/stale-nixpkgs-prs.sh)" >> "$GITHUB_OUTPUT"
+        # Separate assignment: inside echo's argument a failing script is ignored.
+        run: |
+          entries=$(scripts/stale-nixpkgs-prs.sh)
+          echo "entries=$entries" >> "$GITHUB_OUTPUT"
 
   pin:
     needs: stale
@@ -80,3 +83,21 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           name: ${{ matrix.entry.name }}
           rev: ${{ matrix.entry.rev }}
+
+      # pr-pin commits this job's whole file onto live main: the next job may
+      # only check out main once this pin merged, or it reverts the pin.
+      - name: Wait for the pin to merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: pin/${{ matrix.entry.name }}
+        run: |
+          for _ in $(seq 60); do
+            state=$(gh pr view "$BRANCH" --json state --jq .state)
+            case $state in
+              MERGED) exit 0 ;;
+              CLOSED) echo "$BRANCH was closed" >&2; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "$BRANCH not merged after 30 minutes" >&2
+          exit 1
