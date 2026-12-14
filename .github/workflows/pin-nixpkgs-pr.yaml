@@ -1,26 +1,66 @@
 name: Pin nixpkgs PR
-# Pins an entry of nixpkgs-prs.json (packages from one of our open nixpkgs
-# PRs) to a commit, through a PR that auto-merges once Check Flake is green.
-# Pin only a commit whose packages are green on nixpkgs-review-gha. The fleet
-# build of the pinned packages is gated in nix-config (build-all).
+# Pins an entry of nixpkgs-prs.json (packages from an open nixpkgs PR) to a
+# commit, through a PR that auto-merges once Check Flake is green. Pin only a
+# commit whose packages are green on nixpkgs-review-gha; the fleet build of
+# the pinned packages is gated in nix-config (build-all).
+# Daily, or dispatched without a name, every entry whose PR head has a green
+# nixpkgs-review-gha result triggered by kleinbem is pinned to that head
+# (scripts/stale-nixpkgs-prs.sh).
 on:
+  schedule:
+    - cron: '41 4 * * *'
   workflow_dispatch:
     inputs:
       name:
-        description: Entry in nixpkgs-prs.json (e.g. buzz-app)
-        required: true
+        description: Entry in nixpkgs-prs.json (e.g. buzz-app); empty pins every entry as the daily run does
+        required: false
+        default: ""
         type: string
       rev:
-        description: Full commit SHA to pin
-        required: true
+        description: Full commit SHA to pin (with name)
+        required: false
+        default: ""
         type: string
 
 # Every step that needs GitHub gets the App token explicitly.
 permissions: {}
 
+# Runs queue: a dispatch overlapping the daily run would publish a file
+# without the other's pins.
+concurrency:
+  group: pin-nixpkgs-pr
+  cancel-in-progress: false
+
 jobs:
-  pin:
+  stale:
+    if: ${{ inputs.name == '' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      entries: ${{ steps.find.outputs.entries }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Separate assignment: inside echo's argument a failing script is ignored.
+        run: |
+          entries=$(scripts/stale-nixpkgs-prs.sh)
+          echo "entries=$entries" >> "$GITHUB_OUTPUT"
+
+  pin:
+    needs: stale
+    if: ${{ !cancelled() && (inputs.name != '' || (needs.stale.result == 'success' && needs.stale.outputs.entries != '[]')) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # One at a time: every pin PR edits nixpkgs-prs.json.
+      max-parallel: 1
+      matrix:
+        entry: ${{ fromJSON(inputs.name != '' && format('[{{"name":{0},"rev":{1}}}]', toJSON(inputs.name), toJSON(inputs.rev)) || needs.stale.outputs.entries) }}
     steps:
       - name: Mint GitHub App installation token
         id: app-token
@@ -31,8 +71,11 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
+      # Current main, not the run's commit: a pin merged earlier in this run
+      # must stay in the file this job publishes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           token: ${{ steps.app-token.outputs.token }}
           persist-credentials: false
 
@@ -44,5 +87,32 @@ jobs:
       - uses: kleinbem-dev/nix-detour/pr-pin@92d9d15cdc8945903b261e69e2072acacc2108bd # v0.5.0
         with:
           token: ${{ steps.app-token.outputs.token }}
-          name: ${{ inputs.name }}
-          rev: ${{ inputs.rev }}
+          name: ${{ matrix.entry.name }}
+          rev: ${{ matrix.entry.rev }}
+
+      # pr-pin commits this job's whole file onto live main: the next job may
+      # only check out main once this pin merged, or it reverts the pin.
+      - name: Wait for the pin to merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: pin/${{ matrix.entry.name }}
+        run: |
+          # The open PR by number: an older pin PR of this entry may be closed.
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [[ -z $pr ]]; then
+            echo "no open PR for $BRANCH, nothing to wait for"
+            exit 0
+          fi
+          for _ in $(seq 60); do
+            state=$(gh pr view "$pr" --json state --jq .state) || state=retry
+            case $state in
+              MERGED) exit 0 ;;
+              CLOSED) echo "#$pr was closed" >&2; exit 1 ;;
+            esac
+            sleep 30
+          done
+          # Unmerged now, it must not merge later under a job that lacks it;
+          # the next daily run pins it again from current main.
+          gh pr merge "$pr" --disable-auto || true
+          echo "#$pr not merged after 30 minutes, auto-merge disabled" >&2
+          exit 1
