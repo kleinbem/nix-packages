@@ -86,5 +86,17 @@
     "pythonPackages": [
       "jupyter-mimetypes"
     ]
+  },
+  "mesh-llm": {
+    "pr": 601200,
+    "owner": "kleinbem",
+    "repo": "nixpkgs",
+    "rev": "0108c30e9b69ff75e6a4e913b1ae08100e89b7d4",
+    "narHash": "sha256-0hGX1QJ4QJhCs0rNnrRO/H8RU5/eNBXUsm0FoXnoPdU=",
+    "attrs": [
+      "mesh-llm",
+      "skippy-native-runtime"
+    ],
+    "autoPin": false
   }
 }

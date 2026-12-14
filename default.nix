@@ -18,11 +18,12 @@ let
       prs = ./nixpkgs-prs.json;
     }).packages
       pkgs;
-  # mesh-llm bundles whatever skippy-native-runtime it is given.
+  # mesh-llm bundles whatever skippy-native-runtime it is given. The PR's
+  # versions while it has an entry, so the GPU variants match plain mesh-llm.
   meshLlmWith =
     backend:
-    pkgs.mesh-llm.override {
-      skippy-native-runtime = pkgs.skippy-native-runtime.override (
+    (prPackages.mesh-llm or pkgs.mesh-llm).override {
+      skippy-native-runtime = (prPackages.skippy-native-runtime or pkgs.skippy-native-runtime).override (
         {
           cudaSupport = false;
           rocmSupport = false;

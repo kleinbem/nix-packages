@@ -2,14 +2,16 @@
 # Lists the nixpkgs-prs.json entries whose PR moved past the pin and whose new
 # head has a green nixpkgs-review-gha result triggered by REVIEWER: a commit
 # that was built and that we chose to run. Prints a JSON array of {name, rev}.
-# Entries with NixOS modules are services: those are pinned by hand only.
+# Entries with NixOS modules are services, pinned by hand only, as is any
+# entry with "autoPin": false (a package a service runs).
 set -euo pipefail
 
 prs_file=${1:-nixpkgs-prs.json}
 reviewer=${REVIEWER:-kleinbem}
 
-jq -r 'to_entries[] | select(.value.modules // {} | length > 0) | "\(.key): has modules, pin by hand"' "$prs_file" >&2
-entries=$(jq -r 'to_entries[] | select(.value.modules // {} | length == 0) | [.key, .value.pr, (.value.upstream // "NixOS/nixpkgs"), .value.rev] | @tsv' "$prs_file")
+by_hand='(.value.modules // {} | length > 0) or .value.autoPin == false'
+jq -r "to_entries[] | select($by_hand) | \"\\(.key): pinned by hand\"" "$prs_file" >&2
+entries=$(jq -r "to_entries[] | select(($by_hand) | not) | [.key, .value.pr, (.value.upstream // \"NixOS/nixpkgs\"), .value.rev] | @tsv" "$prs_file")
 
 out='[]'
 while IFS=$'\t' read -r name pr upstream rev; do
