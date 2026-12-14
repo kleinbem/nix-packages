@@ -72,7 +72,8 @@ The lifecycle of an entry:
 2. **Pin:** the *Pin nixpkgs PR* workflow runs daily and moves every entry
    to its PR's head once that commit has a green nixpkgs-review-gha result
    triggered by kleinbem (`scripts/stale-nixpkgs-prs.sh`): running
-   review-gha on a commit is what chooses it. Dispatch it with an entry and
+   review-gha on a commit is what chooses it. Entries with modules
+   (services) are skipped: pin those by hand. Dispatch it with an entry and
    a commit to pin one by hand; then pick a commit green on review-gha
    yourself, since a named pin only evaluates. Each pin is a PR that
    auto-merges. The lock update never moves a pin. nix-config's build-all builds the pinned packages
