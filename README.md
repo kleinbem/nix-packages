@@ -34,6 +34,7 @@ is everything else the fleet needs.
 | `buzz-relay` | The Buzz relay, pairing relay and admin CLI, plus `nixosModules.buzz-relay` (`services.buzz-relay`), NixOS/nixpkgs#574877. |
 | `buzz-app` | The Buzz desktop app, NixOS/nixpkgs#577918. |
 | `berd` | Berd, Block's desktop app for AI agents on goose, NixOS/nixpkgs#580616. |
+| `mesh-llm`, `skippy-native-runtime` | MeshLLM 0.81, NixOS/nixpkgs#601200; `mesh-llm-cuda`, `mesh-llm-rocm` and `mesh-llm-vulkan` follow it. Pinned by hand (`"autoPin": false`): hosts run it as a service. |
 | `pi-acp` | Agent Client Protocol (ACP) adapter for Pi coding agent, NixOS/nixpkgs#584498. |
 | `amp-acp` | Agent Client Protocol (ACP) adapter for Amp coding agent, NixOS/nixpkgs#584499. |
 
@@ -73,7 +74,8 @@ The lifecycle of an entry:
    to its PR's head once that commit has a green nixpkgs-review-gha result
    triggered by kleinbem (`scripts/stale-nixpkgs-prs.sh`): running
    review-gha on a commit is what chooses it. Entries with modules
-   (services) are skipped: pin those by hand. Dispatch it with an entry and
+   (services) or `"autoPin": false` (a package a service runs, like
+   `mesh-llm`) are skipped: pin those by hand. Dispatch it with an entry and
    a commit to pin one by hand; then pick a commit green on review-gha
    yourself, since a named pin only evaluates. Each pin is a PR that
    auto-merges. The lock update never moves a pin. nix-config's build-all builds the pinned packages
