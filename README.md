@@ -73,9 +73,9 @@ The lifecycle of an entry:
    to its PR's head once that commit has a green nixpkgs-review-gha result
    triggered by kleinbem (`scripts/stale-nixpkgs-prs.sh`): running
    review-gha on a commit is what chooses it. Dispatch it with an entry and
-   a commit to pin one by hand. Each pin is a PR that auto-merges. The lock
-   update never moves a pin, so nothing reaches the fleet that wasn't built
-   green on review-gha. nix-config's build-all builds the pinned packages
+   a commit to pin one by hand; then pick a commit green on review-gha
+   yourself, since a named pin only evaluates. Each pin is a PR that
+   auto-merges. The lock update never moves a pin. nix-config's build-all builds the pinned packages
    with the fleet's nixpkgs before a host installs them.
 3. **Remove:** the weekly *nixpkgs PRs merged* workflow opens a PR that
    removes an entry once nixpkgs has its packages in the same or a newer

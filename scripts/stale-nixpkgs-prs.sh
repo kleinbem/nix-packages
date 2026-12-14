@@ -7,8 +7,11 @@ set -euo pipefail
 prs_file=${1:-nixpkgs-prs.json}
 reviewer=${REVIEWER:-kleinbem}
 
+entries=$(jq -r 'to_entries[] | [.key, .value.pr, (.value.upstream // "NixOS/nixpkgs"), .value.rev] | @tsv' "$prs_file")
+
 out='[]'
 while IFS=$'\t' read -r name pr upstream rev; do
+  [[ -n $name ]] || continue
   pull=$(gh api "repos/$upstream/pulls/$pr" --jq '[.state, .head.sha] | @tsv')
   IFS=$'\t' read -r state head <<<"$pull"
   if [[ $state != open || $head == "$rev" ]]; then
@@ -27,6 +30,6 @@ while IFS=$'\t' read -r name pr upstream rev; do
   else
     echo "$name: behind (${rev:0:12}, PR at ${head:0:12}), no green review of $reviewer for that commit" >&2
   fi
-done < <(jq -r 'to_entries[] | [.key, .value.pr, (.value.upstream // "NixOS/nixpkgs"), .value.rev] | @tsv' "$prs_file")
+done <<<"$entries"
 
 echo "$out"

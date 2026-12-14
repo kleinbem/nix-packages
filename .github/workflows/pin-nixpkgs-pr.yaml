@@ -44,7 +44,7 @@ jobs:
 
   pin:
     needs: stale
-    if: ${{ !cancelled() && (inputs.name != '' || needs.stale.outputs.entries != '[]') }}
+    if: ${{ !cancelled() && (inputs.name != '' || (needs.stale.result == 'success' && needs.stale.outputs.entries != '[]')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -62,8 +62,11 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
+      # Current main, not the run's commit: a pin merged earlier in this run
+      # must stay in the file this job publishes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           token: ${{ steps.app-token.outputs.token }}
           persist-credentials: false
 
