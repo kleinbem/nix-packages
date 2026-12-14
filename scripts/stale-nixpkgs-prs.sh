@@ -24,11 +24,15 @@ while IFS=$'\t' read -r name pr upstream rev; do
   fi
   # The newest review-gha result for exactly this commit decides: a later red
   # run of the same commit wins over an earlier green one.
-  verdict=$(gh api --paginate "repos/$upstream/issues/$pr/comments" \
+  if ! verdicts=$(gh api --paginate "repos/$upstream/issues/$pr/comments" \
     --jq ".[] | select(.user.login == \"nixpkgs-review-gha\")
               | select(.body | contains(\"Commit: [\`$head\`]\"))
               | select(.body | contains(\"Triggered by @$reviewer \"))
-              | .body | startswith(\"## :white_check_mark:\")" | tail -n1)
+              | .body | startswith(\"## :white_check_mark:\")"); then
+    echo "$name: can't read the comments of $upstream#$pr, skipped" >&2
+    continue
+  fi
+  verdict=$(tail -n1 <<<"$verdicts")
   if [[ $verdict == true ]]; then
     echo "$name: ${rev:0:12} -> ${head:0:12} (green review)" >&2
     out=$(jq -c --arg n "$name" --arg r "$head" '. + [{name: $n, rev: $r}]' <<<"$out")

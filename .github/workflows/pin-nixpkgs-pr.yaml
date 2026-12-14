@@ -91,13 +91,19 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BRANCH: pin/${{ matrix.entry.name }}
         run: |
+          # The open PR by number: an older pin PR of this entry may be closed.
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [[ -z $pr ]]; then
+            echo "no open PR for $BRANCH, nothing to wait for"
+            exit 0
+          fi
           for _ in $(seq 60); do
-            state=$(gh pr view "$BRANCH" --json state --jq .state) || state=retry
+            state=$(gh pr view "$pr" --json state --jq .state) || state=retry
             case $state in
               MERGED) exit 0 ;;
-              CLOSED) echo "$BRANCH was closed" >&2; exit 1 ;;
+              CLOSED) echo "#$pr was closed" >&2; exit 1 ;;
             esac
             sleep 30
           done
-          echo "$BRANCH not merged after 30 minutes" >&2
+          echo "#$pr not merged after 30 minutes" >&2
           exit 1
