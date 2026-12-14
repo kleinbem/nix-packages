@@ -105,5 +105,8 @@ jobs:
             esac
             sleep 30
           done
-          echo "#$pr not merged after 30 minutes" >&2
+          # Unmerged now, it must not merge later under a job that lacks it;
+          # the next daily run pins it again from current main.
+          gh pr merge "$pr" --disable-auto || true
+          echo "#$pr not merged after 30 minutes, auto-merge disabled" >&2
           exit 1
