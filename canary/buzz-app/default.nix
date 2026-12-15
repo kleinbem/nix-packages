@@ -44,6 +44,11 @@ let
             [ "--replace-fail /usr/bin/printenv" ]
             [ "--replace-quiet /usr/bin/printenv" ]
             old.postPatch;
+        # Expects the debug-build service names; nixpkgs tests the release profile.
+        # tracking: kleinbem/nix-packages#439
+        checkFlags = (old.checkFlags or [ ]) ++ [
+          "--skip=federated_identity::store::tests::only_me_reads_buzz_apps_records_and_both_keep_their_own"
+        ];
         cargoDeps = final.rustPlatform.fetchCargoVendor {
           name = "buzz-app-vendor";
           inherit src;
