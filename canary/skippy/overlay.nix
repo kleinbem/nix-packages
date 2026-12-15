@@ -16,6 +16,13 @@ let
     // {
       name = "source";
     };
+
+  # Only commits with the ONNX crate (Mesh-LLM/skippy#352) link ONNX Runtime.
+  onnx =
+    final:
+    final.lib.optionalAttrs (builtins.pathExists "${skippySrc}/crates/skippy-onnx") (
+      import ./onnx.nix final
+    );
 in
 final: prev: {
   skippy-native-runtime = prev.skippy-native-runtime.overrideAttrs (
@@ -113,8 +120,12 @@ final: prev: {
     src = skippySrc;
     cargoDeps = final.rustPlatform.importCargoLock { lockFile = "${skippySrc}/Cargo.lock"; };
     # Skippy after v0.80.5 pulls in tokenizers' onig feature on Darwin.
-    buildInputs =
-      (old.buildInputs or [ ]) ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma;
+    buildInputs = final.lib.unique (
+      (old.buildInputs or [ ])
+      ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma
+      ++ (onnx final).buildInputs or [ ]
+    );
+    env = (old.env or { }) // (onnx final).env or { };
     # WORKAROUND(skippy): upstream: Mesh-LLM/skippy#293 (tracking: kleinbem/nix-packages#378)
     # Local resource planning asks the runtime for its devices, and these
     # tests never load one in a dynamic build. Drop once Mesh-LLM/skippy#293 lands.
