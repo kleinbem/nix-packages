@@ -82,11 +82,12 @@ if ! nix build --no-link --keep-going "${PACKAGES[@]/#/.#}" >"$build_log" 2>&1; 
   cat "$build_log" >&2
   # Only the failed builders; nix also lists every planned derivation.
   grep -E "builder for '|nix log /nix/store" "$build_log" |
-    grep -oE '/nix/store/[a-z0-9]{32}-[^ ]+\.drv' | sort -u | while read -r drv; do
-    echo "::group::nix log $drv" >&2
-    nix log "$drv" 2>&1 | tail -150 >&2 || true
-    echo "::endgroup::" >&2
-  done || true
+    grep -oE '/nix/store/[a-z0-9]{32}-[^ ]+\.drv' | sort -u |
+    while read -r drv; do
+      echo "::group::nix log $drv" >&2
+      nix log "$drv" 2>&1 | tail -150 >&2 || true
+      echo "::endgroup::" >&2
+    done || true
   rm -f "$build_log"
   err "Build failed at ${LATEST_REV:0:9}"
 fi
