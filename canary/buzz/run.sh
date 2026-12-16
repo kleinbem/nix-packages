@@ -40,8 +40,7 @@ if [[ $unavailable != *" buzz-relay "* ]]; then
 fi
 
 if (($# == 0)); then
-  set -- buzz-cli buzz-agent buzz-dev-mcp git-credential-nostr git-sign-nostr buzz-acp \
-    buzz-backend-kubernetes buzz-relay tests nixos
+  set -- buzz-cli git-credential-nostr git-sign-nostr buzz-relay tests nixos
 fi
 attrs=()
 for attr in "$@"; do

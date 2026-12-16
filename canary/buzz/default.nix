@@ -43,12 +43,8 @@ let
   # The packages built from the workspace's Cargo.lock.
   workspacePackages = [
     "buzz-cli"
-    "buzz-agent"
-    "buzz-dev-mcp"
     "git-credential-nostr"
     "git-sign-nostr"
-    "buzz-acp"
-    "buzz-backend-kubernetes"
     "buzz-relay"
   ];
 
@@ -99,12 +95,8 @@ in
 
   inherit (pkgs)
     buzz-cli
-    buzz-agent
-    buzz-dev-mcp
     git-credential-nostr
     git-sign-nostr
-    buzz-acp
-    buzz-backend-kubernetes
     buzz-relay
     ;
   # Every package's smoke tests (passthru.tests), in one attribute.
