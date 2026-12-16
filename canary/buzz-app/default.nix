@@ -68,9 +68,15 @@ let
         buildInputs = (old.buildInputs or [ ]) ++ [ final.oniguruma ];
         # Expects the debug-build service names; nixpkgs tests the release profile.
         # tracking: kleinbem/nix-packages#439
-        checkFlags = (old.checkFlags or [ ]) ++ [
-          "--skip=federated_identity::store::tests::only_me_reads_buzz_apps_records_and_both_keep_their_own"
-        ];
+        checkFlags =
+          (old.checkFlags or [ ])
+          ++ [
+            "--skip=federated_identity::store::tests::only_me_reads_buzz_apps_records_and_both_keep_their_own"
+          ]
+          # Reads $USER, which the darwin sandbox doesn't set (tracking: kleinbem/nix-packages#447).
+          ++ final.lib.optionals final.stdenv.hostPlatform.isDarwin [
+            "--skip=update_channels::tests::a_bundle_this_user_cannot_move_stays_manual"
+          ];
         cargoDeps = final.rustPlatform.fetchCargoVendor {
           name = "buzz-app-vendor";
           inherit src;
