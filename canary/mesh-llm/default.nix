@@ -112,10 +112,14 @@ let
           };
           cargoTestFlags = [ "--workspace" ];
           # As for skippy: ONNX Runtime's cpuinfo writes to stderr on aarch64-linux
-          # in the sandbox (pytorch/cpuinfo#143), which this test expects empty.
-          checkFlags = final.lib.optional (
-            onnx final ? env && final.stdenv.hostPlatform.isLinux && final.stdenv.hostPlatform.isAarch64
-          ) "--skip=compiled_build_contract_needs_no_runtime_or_user_state";
+          # in the sandbox (pytorch/cpuinfo#143), which these tests expect empty.
+          checkFlags =
+            final.lib.optionals
+              (onnx final ? env && final.stdenv.hostPlatform.isLinux && final.stdenv.hostPlatform.isAarch64)
+              [
+                "--skip=compiled_build_contract_needs_no_runtime_or_user_state"
+                "--skip=status_json_prints_the_node_payloads"
+              ];
           # The shell completion tests run compgen, which stdenv's bash lacks.
           nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ final.bashInteractive ];
           buildInputs = final.lib.unique ((old.buildInputs or [ ]) ++ (onnx final).buildInputs or [ ]);
