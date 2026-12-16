@@ -62,6 +62,10 @@ let
               "runtimeVersion=$(sed -n 's/^version = \"\\(.*\\)\"$/\\1/p' \"$cargoDepsCopy\"/*/skippy-native-runtime-*/Cargo.toml | head -n 1)"
             ]
             old.postPatch;
+        # MeshLLM 0.81's crates bring tokenizers' onig_sys, which wants the
+        # system oniguruma (RUSTONIG_SYSTEM_LIBONIG on darwin).
+        # tracking: NixOS/nixpkgs#577918
+        buildInputs = (old.buildInputs or [ ]) ++ [ final.oniguruma ];
         # Expects the debug-build service names; nixpkgs tests the release profile.
         # tracking: kleinbem/nix-packages#439
         checkFlags = (old.checkFlags or [ ]) ++ [
