@@ -27,6 +27,12 @@ versions() {
   local repo=$1 ref=$2 validation ffi pin
   if ! validation="$(mesh_file "$repo" "$ref" skippy/crates/skippy-protocol/src/validation.rs crates/skippy-protocol/src/validation.rs)"; then
     pin="$(mesh_file "$repo" "$ref" scripts/skippy-pin.sh | sed -n 's/^pin_rev="\([0-9a-f]\{40\}\)"$/\1/p' | head -n 1)" || true
+    # Since Mesh-LLM/mesh-llm#3410 the crates track Skippy main and only Cargo.lock holds the commit.
+    if [[ -z $pin ]]; then
+      pin="$(mesh_file "$repo" "$ref" Cargo.lock |
+        awk '/^name = "skippy-ffi"$/ { found = 1 } found && !done && /^source = / { print; done = 1 }' |
+        sed -n 's|^source = "git+https://github.com/Mesh-LLM/skippy[^#]*#\([0-9a-f]\{40\}\)"$|\1|p')" || true
+    fi
     [[ $repo == mesh-llm && -n $pin ]] || {
       echo "no skippy-protocol or Skippy pin at Mesh-LLM/$repo $ref" >&2
       return 1
