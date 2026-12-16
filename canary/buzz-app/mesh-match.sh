@@ -8,14 +8,31 @@
 # Prints key=value lines (app_*, nixpkgs_*, match=true|false) for $GITHUB_OUTPUT.
 set -euo pipefail
 
-raw() { curl -fsSL "https://raw.githubusercontent.com/$1/$2/$3"; }
+# Prints a file; returns 1 when it doesn't exist (404) and 2 on any other failure.
+raw() {
+  local body code
+  body="$(mktemp)"
+  code="$(curl -sSL --retry 3 -o "$body" -w '%{http_code}' "https://raw.githubusercontent.com/$1/$2/$3")" || code=000
+  case $code in
+    200) cat "$body" ;;
+    404) rm -f "$body"; return 1 ;;
+    *)
+      rm -f "$body"
+      echo "fetching $1@$2:$3 failed (HTTP $code)" >&2
+      return 2
+      ;;
+  esac
+  rm -f "$body"
+}
 
-# The first of the paths that exists in Mesh-LLM/<repo> at a ref.
+# The first of the paths that exists in Mesh-LLM/<repo> at a ref; 2 on a fetch error.
 mesh_file() {
-  local repo=$1 ref=$2 path
+  local repo=$1 ref=$2 path rc
   shift 2
   for path in "$@"; do
-    raw "Mesh-LLM/$repo" "$ref" "$path" 2>/dev/null && return
+    rc=0
+    raw "Mesh-LLM/$repo" "$ref" "$path" || rc=$?
+    ((rc == 1)) || return "$rc"
   done
   return 1
 }
@@ -24,8 +41,10 @@ mesh_file() {
 # lived in MeshLLM's tree (skippy/ on main before the split, the root before
 # that); since Mesh-LLM/mesh-llm#3193 MeshLLM pins a Skippy release instead.
 versions() {
-  local repo=$1 ref=$2 validation ffi pin
-  if ! validation="$(mesh_file "$repo" "$ref" skippy/crates/skippy-protocol/src/validation.rs crates/skippy-protocol/src/validation.rs)"; then
+  local repo=$1 ref=$2 validation ffi pin rc=0
+  validation="$(mesh_file "$repo" "$ref" skippy/crates/skippy-protocol/src/validation.rs crates/skippy-protocol/src/validation.rs)" || rc=$?
+  ((rc != 2)) || return 1
+  if ((rc == 1)); then
     pin="$(mesh_file "$repo" "$ref" scripts/skippy-pin.sh | sed -n 's/^pin_rev="\([0-9a-f]\{40\}\)"$/\1/p' | head -n 1)" || true
     # Since Mesh-LLM/mesh-llm#3410 the crates track Skippy main and only Cargo.lock holds the commit.
     if [[ -z $pin ]]; then
@@ -52,8 +71,11 @@ versions() {
 }
 
 # buzz-app pins MeshLLM by commit or by release tag.
-app_rev="$(raw "${BUZZ_APP_REPO:-block/buzz-app}" "${BUZZ_APP_REV:?}" src/bundled/mesh-compute/compute/Cargo.toml |
-  sed -nE 's/^mesh-llm-(embedded-runtime|sdk) = .*(rev|tag) = "([^"]+)".*/\3/p' | head -n 1)"
+compute="$(raw "${BUZZ_APP_REPO:-block/buzz-app}" "${BUZZ_APP_REV:?}" src/bundled/mesh-compute/compute/Cargo.toml)" || {
+  echo "no shared compute Cargo.toml at buzz-app $BUZZ_APP_REV" >&2
+  exit 1
+}
+app_rev="$(sed -nE 's/^mesh-llm-(embedded-runtime|sdk) = .*(rev|tag) = "([^"]+)".*/\3/p' <<<"$compute" | head -n 1)"
 [[ -n $app_rev ]] || {
   echo "buzz-app $BUZZ_APP_REV pins no mesh-llm-embedded-runtime revision" >&2
   exit 1
@@ -61,7 +83,10 @@ app_rev="$(raw "${BUZZ_APP_REPO:-block/buzz-app}" "${BUZZ_APP_REV:?}" src/bundle
 
 # nixpkgs pins a commit (rev) until a release, then the tag of its version,
 # from the repository its src fetches (MeshLLM before the split, Skippy after).
-runtime_nix="$(raw "${NIXPKGS_REPO:?}" "${NIXPKGS_REF:?}" pkgs/by-name/sk/skippy-native-runtime/package.nix)"
+runtime_nix="$(raw "${NIXPKGS_REPO:?}" "${NIXPKGS_REF:?}" pkgs/by-name/sk/skippy-native-runtime/package.nix)" || {
+  echo "no skippy-native-runtime at $NIXPKGS_REPO@$NIXPKGS_REF" >&2
+  exit 1
+}
 runtime="$(sed -n '/release [?=] {/,/};/p' <<<"$runtime_nix")"
 nixpkgs_repo="$(sed -n '/owner = "Mesh-LLM";/{n;s/^ *repo = "\([^"]*\)";/\1/p}' <<<"$runtime_nix" | head -n 1)"
 nixpkgs_repo="${nixpkgs_repo:-mesh-llm}"

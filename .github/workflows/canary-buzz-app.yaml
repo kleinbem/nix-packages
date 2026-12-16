@@ -49,6 +49,7 @@ jobs:
     outputs:
       rev: ${{ steps.rev.outputs.rev }}
       match: ${{ steps.mesh.outputs.match }}
+      release_match: ${{ steps.release.outputs.match }}
       nixpkgs_ref: ${{ steps.rev.outputs.nixpkgs_rev }}
       runtime_ref: ${{ steps.rev.outputs.runtime_rev }}
     steps:
@@ -90,6 +91,19 @@ jobs:
             echo "$out" | tee -a "$GITHUB_OUTPUT"
           else
             echo "::error::could not compare buzz-app's MeshLLM pin with nixpkgs'"
+            echo "match=error" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The recipe drops its bump patch only against its own nixpkgs' runtime.
+      - id: release
+        env:
+          BUZZ_APP_REPO: ${{ inputs.buzz_app_repo || 'block/buzz-app' }}
+          BUZZ_APP_REV: ${{ steps.rev.outputs.rev }}
+          NIXPKGS_REF: ${{ steps.rev.outputs.nixpkgs_rev }}
+        run: |
+          if out="$(canary/buzz-app/mesh-match.sh)"; then
+            grep '^match=' <<<"$out" >> "$GITHUB_OUTPUT"
+          else
             echo "match=error" >> "$GITHUB_OUTPUT"
           fi
 
@@ -182,17 +196,17 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RESULT: ${{ needs.plan.result != 'success' && 'plan failed' || needs.plan.outputs.match == 'error' && format('{0}, MeshLLM check failed', needs.build.result) || needs.build.result }}
           BUZZ_APP_REV: ${{ needs.plan.outputs.rev }}
-          MATCH: ${{ needs.plan.outputs.match }}
-          BUILT_WITH: ${{ needs.plan.outputs.runtime_ref }}
+          RELEASE_MATCH: ${{ needs.plan.outputs.release_match }}
+          BUILT_WITH: ${{ needs.plan.outputs.nixpkgs_ref }}
           # Only a run on block/buzz-app main against the default nixpkgs ref
           # speaks for main; a PR branch's result stays in its run.
           ON_MAIN: ${{ inputs.buzz_app_repo == '' && inputs.buzz_app_rev == '' && inputs.nixpkgs_ref == '' }}
         run: |
-          # Once: the day buzz-app main's MeshLLM matches the runtime, the
-          # recipe's bump patch can be dropped on the next buzz-app release.
-          if [[ $MATCH == true && $ON_MAIN == true ]] && [[ -z "$(gh issue list --state all --search "in:title \"$MATCH_ISSUE_TITLE\"" --limit 100 --json title \
+          # Once: the day buzz-app main's MeshLLM matches the recipe's own
+          # runtime, its bump patch can be dropped on the next buzz-app release.
+          if [[ $RELEASE_MATCH == true && $ON_MAIN == true ]] && [[ -z "$(gh issue list --state all --search "in:title \"$MATCH_ISSUE_TITLE\"" --limit 100 --json title \
             --jq "map(select(.title == \"$MATCH_ISSUE_TITLE\"))[0].title // empty")" ]]; then
-            gh issue create --title "$MATCH_ISSUE_TITLE" --body "buzz-app [\`${BUZZ_APP_REV:0:9}\`](https://github.com/block/buzz-app/commit/$BUZZ_APP_REV) pins a MeshLLM with the stage generation and skippy ABI of kleinbem/nixpkgs@$RUNTIME_NIXPKGS_REF (\`${BUILT_WITH:0:12}\`, $RESULT): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            gh issue create --title "$MATCH_ISSUE_TITLE" --body "buzz-app [\`${BUZZ_APP_REV:0:9}\`](https://github.com/block/buzz-app/commit/$BUZZ_APP_REV) pins a MeshLLM with the stage generation and skippy ABI of kleinbem/nixpkgs@$NIXPKGS_REF (\`${BUILT_WITH:0:12}\`, $RESULT): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           fi
           [[ $ON_MAIN == true ]] || exit 0
           issue="$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --limit 100 --json number,title \
