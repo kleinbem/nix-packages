@@ -30,7 +30,7 @@ is everything else the fleet needs.
 
 | Attribute | What it is |
 |---|---|
-| `mesh-llm-cuda`, `mesh-llm-rocm`, `mesh-llm-vulkan`, `skippy`, `skippy-tools`, `mesh-llm-ffi`, `mesh-llm-nodejs`, `mesh-llmPlugins.*`, `python3Packages.mesh-llm` | MeshLLM's stacked nixpkgs PRs (`mesh-llm`, `skippy-native-runtime` and `services.mesh-llm` landed in NixOS/nixpkgs#571722), pinned from the fork's `mesh-llm-dev` branch; `mesh-llm-cuda`, `mesh-llm-rocm` and `mesh-llm-vulkan` are `pkgs.mesh-llm` with that one GPU backend (plain `mesh-llm` is CPU-only on Linux unless the nixpkgs config sets `cudaSupport` or `rocmSupport`). `python3Packages.mesh-llm` comes only through `overlays.default`. |
+| `mesh-llm-cuda`, `mesh-llm-rocm`, `mesh-llm-vulkan` | `mesh-llm` with that one GPU backend (plain `mesh-llm` is CPU-only on Linux unless the nixpkgs config sets `cudaSupport` or `rocmSupport`), built from the `mesh-llm` entry below while it has one. The rest of MeshLLM's stacked nixpkgs PRs (`skippy`, `skippy-tools`, `mesh-llm-ffi`, `mesh-llm-nodejs`, `mesh-llmPlugins.*`, `python3Packages.mesh-llm`) aren't exported; the canaries build them from the fork's `mesh-llm-dev` branch. |
 | `buzz-relay` | The Buzz relay, pairing relay and admin CLI, plus `nixosModules.buzz-relay` (`services.buzz-relay`), NixOS/nixpkgs#574877. |
 | `buzz-app` | The Buzz desktop app, NixOS/nixpkgs#577918. |
 | `berd` | Berd, Block's desktop app for AI agents on goose, NixOS/nixpkgs#580616. |

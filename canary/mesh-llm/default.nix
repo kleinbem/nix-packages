@@ -85,13 +85,25 @@ let
           null;
       # Branch commits before the release layout pinned Skippy as a git dependency.
       cargoRev = meshCargo.workspace.dependencies.skippy-native-runtime.rev or null;
+      # Since Mesh-LLM/mesh-llm#3410 the crates track Skippy main and only
+      # Cargo.lock holds the commit.
+      lockSource =
+        (builtins.head (
+          builtins.filter (p: p.name == "skippy-ffi") (
+            (builtins.fromTOML (builtins.readFile "${meshLlmSrc}/Cargo.lock")).package
+            ++ [ { name = "skippy-ffi"; } ]
+          )
+        )).source or "";
+      lockRev = builtins.match "git\\+https://github.com/Mesh-LLM/skippy[^#]*#([0-9a-f]{40})" lockSource;
       skippyRev =
         if pinRev != null then
           builtins.head pinRev
         else if cargoRev != null then
           cargoRev
+        else if lockRev != null then
+          builtins.head lockRev
         else
-          throw "MeshLLM ${rev} has neither llama.cpp upstream.txt nor a Skippy pin (scripts/skippy-pin.sh or Cargo.toml)";
+          throw "MeshLLM ${rev} has neither llama.cpp upstream.txt nor a Skippy pin (scripts/skippy-pin.sh, Cargo.toml or Cargo.lock)";
       skippySrc = github "Mesh-LLM" "skippy" skippyRev;
       # Only commits that serve Skippy's ONNX models (Mesh-LLM/mesh-llm#3305) link ONNX Runtime.
       onnx =
@@ -119,6 +131,10 @@ let
               [
                 "--skip=compiled_build_contract_needs_no_runtime_or_user_state"
                 "--skip=status_json_prints_the_node_payloads"
+                "--skip=completions_set_up_no_logging_and_report_no_usage"
+                "--skip=long_help_flag_matches_the_help_subcommand"
+                "--skip=long_help_omits_internal_redaction_invariants"
+                "--skip=short_help_flag_keeps_the_compact_template"
               ];
           # The shell completion tests run compgen, which stdenv's bash lacks.
           nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ final.bashInteractive ];

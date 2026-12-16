@@ -37,6 +37,14 @@ if [[ -z $llama_rev ]]; then
         sed -n 's/^skippy-native-runtime *=.*rev *= *"\([0-9a-f]\{7,\}\)".*/\1/p' | head -n 1
     )"
   fi
+  # Since Mesh-LLM/mesh-llm#3410 the crates track Skippy main and only Cargo.lock holds the commit.
+  if [[ -z $skippy_rev ]]; then
+    skippy_rev="$(
+      curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/mesh-llm/$rev/Cargo.lock" |
+        awk '/^name = "skippy-ffi"$/ { found = 1 } found && !done && /^source = / { print; done = 1 }' |
+        sed -n 's|^source = "git+https://github.com/Mesh-LLM/skippy[^#]*#\([0-9a-f]\{40\}\)"$|\1|p'
+    )"
+  fi
   if [[ -n $skippy_rev ]]; then
     echo "Skippy $skippy_rev"
     llama_rev="$(curl -fsSL "https://raw.githubusercontent.com/Mesh-LLM/skippy/$skippy_rev/llama_cpp/upstream.txt" | tr -d '[:space:]')"

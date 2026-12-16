@@ -32,11 +32,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # NixOS/nixpkgs#577918 until buzz-app lands on nixpkgs master (#571722's
-  # skippy-native-runtime is already on master). When buzz-app main's MeshLLM
-  # matches nixpkgs', run.sh drops the 0.80 bump patch automatically.
+  # NixOS/nixpkgs#577918 until buzz-app lands on nixpkgs master. The runtime
+  # comes from the MeshLLM stack (NixOS/nixpkgs#601200 and the PRs on top),
+  # which follows MeshLLM releases before master does. When buzz-app main's
+  # MeshLLM matches that runtime, run.sh drops the recipe's bump patch.
   NIXPKGS_REPO: kleinbem/nixpkgs
   NIXPKGS_REF: buzz-app-init
+  RUNTIME_NIXPKGS_REF: mesh-llm-dev
   ISSUE_TITLE: "Canary: buzz-app packaging fails against buzz-app main"
   MATCH_ISSUE_TITLE: "Canary: buzz-app main pins a MeshLLM that matches nixpkgs'"
 
@@ -47,7 +49,9 @@ jobs:
     outputs:
       rev: ${{ steps.rev.outputs.rev }}
       match: ${{ steps.mesh.outputs.match }}
+      release_match: ${{ steps.release.outputs.match }}
       nixpkgs_ref: ${{ steps.rev.outputs.nixpkgs_rev }}
+      runtime_ref: ${{ steps.rev.outputs.runtime_rev }}
     steps:
       - id: rev
         env:
@@ -63,8 +67,13 @@ jobs:
             nixpkgs_rev="$TARGET_NIXPKGS_REF"
           fi
           [[ -n $nixpkgs_rev ]] || { echo "could not resolve $NIXPKGS_REPO@$TARGET_NIXPKGS_REF" >&2; exit 1; }
-          echo "rev=$rev" >> "$GITHUB_OUTPUT"
-          echo "nixpkgs_rev=$nixpkgs_rev" >> "$GITHUB_OUTPUT"
+          runtime_rev="$(git ls-remote "https://github.com/$NIXPKGS_REPO" "refs/heads/$RUNTIME_NIXPKGS_REF" | cut -f1)"
+          [[ -n $runtime_rev ]] || { echo "could not resolve $NIXPKGS_REPO@$RUNTIME_NIXPKGS_REF" >&2; exit 1; }
+          {
+            echo "rev=$rev"
+            echo "nixpkgs_rev=$nixpkgs_rev"
+            echo "runtime_rev=$runtime_rev"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,8 +83,8 @@ jobs:
         env:
           BUZZ_APP_REPO: ${{ inputs.buzz_app_repo || 'block/buzz-app' }}
           BUZZ_APP_REV: ${{ steps.rev.outputs.rev }}
-          NIXPKGS_REF: ${{ steps.rev.outputs.nixpkgs_rev }}
-        # A failed check still builds (with the 0.80 patch kept) and is
+          NIXPKGS_REF: ${{ steps.rev.outputs.runtime_rev }}
+        # A failed check still builds (with the bump patch kept) and is
         # reported as a failure.
         run: |
           if out="$(canary/buzz-app/mesh-match.sh)"; then
@@ -85,17 +94,32 @@ jobs:
             echo "match=error" >> "$GITHUB_OUTPUT"
           fi
 
+      # The recipe drops its bump patch only against its own nixpkgs' runtime.
+      - id: release
+        env:
+          BUZZ_APP_REPO: ${{ inputs.buzz_app_repo || 'block/buzz-app' }}
+          BUZZ_APP_REV: ${{ steps.rev.outputs.rev }}
+          NIXPKGS_REF: ${{ steps.rev.outputs.nixpkgs_rev }}
+        run: |
+          if out="$(canary/buzz-app/mesh-match.sh)"; then
+            grep '^match=' <<<"$out" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::could not compare buzz-app's MeshLLM pin with the recipe's own nixpkgs"
+            echo "match=error" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Summary
         env:
           TARGET_REF: ${{ inputs.nixpkgs_ref || env.NIXPKGS_REF }}
           RESOLVED_REV: ${{ steps.rev.outputs.nixpkgs_rev }}
+          RUNTIME_REV: ${{ steps.rev.outputs.runtime_rev }}
           MATCH: ${{ steps.mesh.outputs.match }}
           APP: ${{ steps.mesh.outputs.app_generation }} / ${{ steps.mesh.outputs.app_abi }}
           NIXPKGS: ${{ steps.mesh.outputs.nixpkgs_generation }} / ${{ steps.mesh.outputs.nixpkgs_abi }}
         run: |
           {
             echo "MeshLLM stage generation / skippy ABI: buzz-app main $APP, nixpkgs $NIXPKGS (match: $MATCH)."
-            echo "Building with kleinbem/nixpkgs@$TARGET_REF ($RESOLVED_REV)."
+            echo "Building with kleinbem/nixpkgs@$TARGET_REF ($RESOLVED_REV), skippy-native-runtime from @$RUNTIME_NIXPKGS_REF ($RUNTIME_REV)."
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
@@ -135,6 +159,14 @@ jobs:
           path: nixpkgs
           persist-credentials: false
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.NIXPKGS_REPO }}
+          ref: ${{ needs.plan.outputs.runtime_ref }}
+          path: runtime-nixpkgs
+          sparse-checkout: pkgs/by-name/sk/skippy-native-runtime
+          persist-credentials: false
+
       - uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
         with:
           github-token: ${{ github.token }}
@@ -143,9 +175,12 @@ jobs:
       - name: Build and test
         env:
           NIXPKGS: nixpkgs
+          # The bump patch targets the recipe's own runtime, so swap it only on a match.
+          RUNTIME_NIXPKGS: ${{ needs.plan.outputs.match == 'true' && 'runtime-nixpkgs' || '' }}
           BUZZ_APP_REPO: ${{ inputs.buzz_app_repo || 'block/buzz-app' }}
           BUZZ_APP_REV: ${{ needs.plan.outputs.rev }}
-          BUZZ_APP_MESH_MATCH: ${{ needs.plan.outputs.match }}
+          # Drop the bump patch when buzz-app matches the runtime actually used.
+          BUZZ_APP_MESH_MATCH: ${{ (needs.plan.outputs.match == 'true' || needs.plan.outputs.release_match == 'true') && 'true' || 'false' }}
         run: canary/buzz-app/run.sh
 
   # One issue for all platforms: opened or commented on any failure, closed
@@ -162,17 +197,17 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RESULT: ${{ needs.plan.result != 'success' && 'plan failed' || needs.plan.outputs.match == 'error' && format('{0}, MeshLLM check failed', needs.build.result) || needs.build.result }}
+          RESULT: ${{ needs.plan.result != 'success' && 'plan failed' || (needs.plan.outputs.match == 'error' || needs.plan.outputs.release_match == 'error') && format('{0}, MeshLLM check failed', needs.build.result) || needs.build.result }}
           BUZZ_APP_REV: ${{ needs.plan.outputs.rev }}
-          MATCH: ${{ needs.plan.outputs.match }}
+          RELEASE_MATCH: ${{ needs.plan.outputs.release_match }}
           BUILT_WITH: ${{ needs.plan.outputs.nixpkgs_ref }}
           # Only a run on block/buzz-app main against the default nixpkgs ref
           # speaks for main; a PR branch's result stays in its run.
           ON_MAIN: ${{ inputs.buzz_app_repo == '' && inputs.buzz_app_rev == '' && inputs.nixpkgs_ref == '' }}
         run: |
-          # Once: the day buzz-app main's MeshLLM matches nixpkgs', the 0.80
-          # bump patch can be dropped on the next buzz-app release.
-          if [[ $MATCH == true && $ON_MAIN == true ]] && [[ -z "$(gh issue list --state all --search "in:title \"$MATCH_ISSUE_TITLE\"" --limit 100 --json title \
+          # Once: the day buzz-app main's MeshLLM matches the recipe's own
+          # runtime, its bump patch can be dropped on the next buzz-app release.
+          if [[ $RELEASE_MATCH == true && $ON_MAIN == true ]] && [[ -z "$(gh issue list --state all --search "in:title \"$MATCH_ISSUE_TITLE\"" --limit 100 --json title \
             --jq "map(select(.title == \"$MATCH_ISSUE_TITLE\"))[0].title // empty")" ]]; then
             gh issue create --title "$MATCH_ISSUE_TITLE" --body "buzz-app [\`${BUZZ_APP_REV:0:9}\`](https://github.com/block/buzz-app/commit/$BUZZ_APP_REV) pins a MeshLLM with the stage generation and skippy ABI of kleinbem/nixpkgs@$NIXPKGS_REF (\`${BUILT_WITH:0:12}\`, $RESULT): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           fi

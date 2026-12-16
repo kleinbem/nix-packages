@@ -9,7 +9,8 @@
 # NIXPKGS: a nixpkgs checkout with buzz-app (kleinbem/nixpkgs@buzz-app-init).
 # BUZZ_APP_REPO: owner/name to fetch it from (default: block/buzz-app).
 # BUZZ_APP_REV: the commit to build (default: main).
-# BUZZ_APP_MESH_MATCH: true when buzz-app's MeshLLM matches nixpkgs' (drops the 0.80 patch).
+# BUZZ_APP_MESH_MATCH: true when buzz-app's MeshLLM matches the runtime (drops the recipe's bump patch).
+# RUNTIME_NIXPKGS: a nixpkgs checkout to take skippy-native-runtime from (default: NIXPKGS).
 set -euo pipefail
 
 nixpkgs="$(realpath "${NIXPKGS:?set NIXPKGS to a nixpkgs checkout}")"
@@ -21,6 +22,9 @@ match=false
 echo "buzz-app $repo $rev (mesh match: $match)"
 
 args=(--arg nixpkgs "$nixpkgs" --argstr repo "$repo" --argstr rev "$rev" --arg match "$match")
+if [[ -n ${RUNTIME_NIXPKGS:-} ]]; then
+  args+=(--arg runtimeNixpkgs "$(realpath "$RUNTIME_NIXPKGS")")
+fi
 
 # The dependency hashes change with the commit: build each fetcher once with an
 # empty hash and take the one Nix reports.
