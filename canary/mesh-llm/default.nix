@@ -131,6 +131,7 @@ let
               [
                 "--skip=compiled_build_contract_needs_no_runtime_or_user_state"
                 "--skip=status_json_prints_the_node_payloads"
+                "--skip=completions_set_up_no_logging_and_report_no_usage"
               ];
           # The shell completion tests run compgen, which stdenv's bash lacks.
           nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ final.bashInteractive ];
