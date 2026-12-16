@@ -22,9 +22,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The whole nixpkgs stack (#571722 and the PRs on top), the branch the fleet
-  # pins too (nixpkgs-prs.json); NixOS/nixpkgs master once it has landed.
-  # Don't delete it: both this canary and kleinbem/mesh-llm-gpu's read it.
+  # The whole nixpkgs stack (NixOS/nixpkgs#601200 and the PRs on top);
+  # NixOS/nixpkgs master once it has landed. Don't delete it: this canary,
+  # the skippy and buzz-app ones and kleinbem/mesh-llm-gpu's read it.
   NIXPKGS_REPO: kleinbem/nixpkgs
   NIXPKGS_REF: mesh-llm-dev
   ISSUE_TITLE: "Canary: mesh-llm packaging fails against MeshLLM main"
@@ -75,11 +75,18 @@ jobs:
     timeout-minutes: 340
     steps:
       # The Rust workspace and llama.cpp need more than the runner's free disk.
-      - name: Free disk space
+      # mesh-llm's workspace tests link many large binaries at once; without
+      # extra swap the x86_64 runner ran out of memory and lost its connection.
+      - name: Free disk space, add swap
         if: runner.os == 'Linux'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo fallocate -l 16G /swapfile-canary
+          sudo chmod 600 /swapfile-canary
+          sudo mkswap /swapfile-canary
+          sudo swapon /swapfile-canary
           df -h /
+          free -h
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

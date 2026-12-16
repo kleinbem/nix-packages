@@ -9,6 +9,9 @@
   repo ? "block/buzz-app",
   rev,
   match ? false,
+  # A nixpkgs checkout whose skippy-native-runtime buzz-app's MeshLLM pin
+  # matches (mesh-match.sh), when nixpkgs' own is older.
+  runtimeNixpkgs ? null,
   cargoHash ? "",
   pnpmHash ? "",
 }:
@@ -26,6 +29,12 @@ let
     };
 
   overlay = final: prev: {
+    skippy-native-runtime =
+      if runtimeNixpkgs == null then
+        prev.skippy-native-runtime
+      else
+        final.callPackage (runtimeNixpkgs + "/pkgs/by-name/sk/skippy-native-runtime/package.nix") { };
+
     buzz-app = prev.buzz-app.overrideAttrs (
       old:
       let
@@ -35,8 +44,8 @@ let
       in
       {
         inherit src;
-        # Drop the 0.80 bump patch once buzz-app main pins a matching MeshLLM
-        # (https://github.com/block/buzz-app/pull/4209).
+        # The recipe's MeshLLM bump patch, dropped while buzz-app's own pin
+        # matches the runtime, as on main since 0.81 (upstream: block/buzz-app#5295).
         patches = if match then final.lib.subtractLists oldCargoPatches oldPatches else oldPatches;
         # main may already drop /usr/bin/printenv (block/buzz-app#2417).
         postPatch =
