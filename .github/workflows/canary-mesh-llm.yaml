@@ -53,6 +53,7 @@ jobs:
           # The NixOS test needs KVM, which only the x86 runners have.
           - name: x86_64-linux
             runner: ubuntu-latest
+            swap: true
             attrs: native-runtime mesh-llm skippy client-ready network network-skippy goose plugin-contract nixos
           # The GPU runtimes build without a GPU; one ROCm target is enough.
           # Split ROCm and CUDA into separate jobs so each gets the full
@@ -75,17 +76,21 @@ jobs:
     timeout-minutes: 340
     steps:
       # The Rust workspace and llama.cpp need more than the runner's free disk.
-      # mesh-llm's workspace tests link many large binaries at once; without
-      # extra swap the x86_64 runner ran out of memory and lost its connection.
-      - name: Free disk space, add swap
+      - name: Free disk space
         if: runner.os == 'Linux'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # mesh-llm's workspace tests link many large binaries at once; without
+      # extra swap the x86_64 runner ran out of memory and lost its connection.
+      - name: Add swap
+        if: matrix.swap
+        run: |
           sudo fallocate -l 16G /swapfile-canary
           sudo chmod 600 /swapfile-canary
           sudo mkswap /swapfile-canary
           sudo swapon /swapfile-canary
-          df -h /
           free -h
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
