@@ -14,13 +14,15 @@ raw() {
   body="$(mktemp)"
   code="$(curl -sSL --retry 3 -o "$body" -w '%{http_code}' "https://raw.githubusercontent.com/$1/$2/$3")" || code=000
   case $code in
-    200) cat "$body" ;;
-    404) rm -f "$body"; return 1 ;;
-    *)
-      rm -f "$body"
-      echo "fetching $1@$2:$3 failed (HTTP $code)" >&2
-      return 2
-      ;;
+  200) cat "$body" ;;
+  404)
+    rm -f "$body"; return 1
+    ;;
+  *)
+    rm -f "$body"
+    echo "fetching $1@$2:$3 failed (HTTP $code)" >&2
+    return 2
+    ;;
   esac
   rm -f "$body"
 }

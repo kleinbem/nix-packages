@@ -179,7 +179,8 @@ jobs:
           RUNTIME_NIXPKGS: ${{ needs.plan.outputs.match == 'true' && 'runtime-nixpkgs' || '' }}
           BUZZ_APP_REPO: ${{ inputs.buzz_app_repo || 'block/buzz-app' }}
           BUZZ_APP_REV: ${{ needs.plan.outputs.rev }}
-          BUZZ_APP_MESH_MATCH: ${{ needs.plan.outputs.match }}
+          # Drop the bump patch when buzz-app matches the runtime actually used.
+          BUZZ_APP_MESH_MATCH: ${{ (needs.plan.outputs.match == 'true' || needs.plan.outputs.release_match == 'true') && 'true' || 'false' }}
         run: canary/buzz-app/run.sh
 
   # One issue for all platforms: opened or commented on any failure, closed
