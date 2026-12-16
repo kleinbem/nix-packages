@@ -67,6 +67,7 @@ jobs:
             config: '{ allowUnfree = true; }'
           - name: aarch64-linux
             runner: ubuntu-24.04-arm
+            swap: true
             attrs: native-runtime mesh-llm skippy client-ready network network-skippy goose plugin-contract
           - name: aarch64-darwin
             runner: macos-15
@@ -83,7 +84,7 @@ jobs:
           df -h /
 
       # mesh-llm's workspace tests link many large binaries at once; without
-      # extra swap the x86_64 runner ran out of memory and lost its connection.
+      # extra swap the Linux runners run out of memory and lose their connection.
       - name: Add swap
         if: matrix.swap
         run: |
