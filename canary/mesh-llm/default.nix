@@ -111,7 +111,13 @@ let
             allowBuiltinFetchGit = true;
           };
           cargoTestFlags = [ "--workspace" ];
-          checkFlags = [ ];
+          # As for skippy: ONNX Runtime's cpuinfo writes to stderr on aarch64-linux
+          # in the sandbox (pytorch/cpuinfo#143), which this test expects empty.
+          checkFlags = final.lib.optional (
+            onnx final ? env && final.stdenv.hostPlatform.isLinux && final.stdenv.hostPlatform.isAarch64
+          ) "--skip=compiled_build_contract_needs_no_runtime_or_user_state";
+          # The shell completion tests run compgen, which stdenv's bash lacks.
+          nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ final.bashInteractive ];
           buildInputs = final.lib.unique ((old.buildInputs or [ ]) ++ (onnx final).buildInputs or [ ]);
           env = (old.env or { }) // (onnx final).env or { };
           # Skippy's runtime-loading tests moved out of this workspace; leaving
