@@ -59,7 +59,7 @@ let
             ]
             [
               "--replace-quiet /usr/bin/printenv"
-              "runtimeVersion=$(cat \"$cargoDepsCopy\"/*/skippy-native-runtime-*/RUNTIME_VERSION 2>/dev/null || sed -n 's/^version = \"\\(.*\\)\"$/\\1/p' \"$cargoDepsCopy\"/*/skippy-native-runtime-*/Cargo.toml | head -n 1)"
+              "runtimeVersion=$(sed -n 's/^version = \"\\(.*\\)\"$/\\1/p' \"$cargoDepsCopy\"/*/skippy-native-runtime-*/Cargo.toml | head -n 1)"
             ]
             old.postPatch;
         # Expects the debug-build service names; nixpkgs tests the release profile.
