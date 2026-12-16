@@ -48,10 +48,19 @@ let
         # matches the runtime, as on main since 0.81 (upstream: block/buzz-app#5295).
         patches = if match then final.lib.subtractLists oldCargoPatches oldPatches else oldPatches;
         # main may already drop /usr/bin/printenv (block/buzz-app#2417).
+        # Skippy's crates.io skippy-native-runtime (MeshLLM 0.81) has no
+        # RUNTIME_VERSION file; its release is the crate version.
+        # tracking: NixOS/nixpkgs#577918
         postPatch =
           builtins.replaceStrings
-            [ "--replace-fail /usr/bin/printenv" ]
-            [ "--replace-quiet /usr/bin/printenv" ]
+            [
+              "--replace-fail /usr/bin/printenv"
+              "runtimeVersion=$(cat \"$cargoDepsCopy\"/*/skippy-native-runtime-*/RUNTIME_VERSION)"
+            ]
+            [
+              "--replace-quiet /usr/bin/printenv"
+              "runtimeVersion=$(cat \"$cargoDepsCopy\"/*/skippy-native-runtime-*/RUNTIME_VERSION 2>/dev/null || sed -n 's/^version = \"\\(.*\\)\"$/\\1/p' \"$cargoDepsCopy\"/*/skippy-native-runtime-*/Cargo.toml | head -n 1)"
+            ]
             old.postPatch;
         # Expects the debug-build service names; nixpkgs tests the release profile.
         # tracking: kleinbem/nix-packages#439
