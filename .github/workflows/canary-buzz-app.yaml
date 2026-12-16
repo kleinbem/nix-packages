@@ -104,6 +104,7 @@ jobs:
           if out="$(canary/buzz-app/mesh-match.sh)"; then
             grep '^match=' <<<"$out" >> "$GITHUB_OUTPUT"
           else
+            echo "::error::could not compare buzz-app's MeshLLM pin with the recipe's own nixpkgs"
             echo "match=error" >> "$GITHUB_OUTPUT"
           fi
 
@@ -174,7 +175,8 @@ jobs:
       - name: Build and test
         env:
           NIXPKGS: nixpkgs
-          RUNTIME_NIXPKGS: runtime-nixpkgs
+          # The bump patch targets the recipe's own runtime, so swap it only on a match.
+          RUNTIME_NIXPKGS: ${{ needs.plan.outputs.match == 'true' && 'runtime-nixpkgs' || '' }}
           BUZZ_APP_REPO: ${{ inputs.buzz_app_repo || 'block/buzz-app' }}
           BUZZ_APP_REV: ${{ needs.plan.outputs.rev }}
           BUZZ_APP_MESH_MATCH: ${{ needs.plan.outputs.match }}
@@ -194,7 +196,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RESULT: ${{ needs.plan.result != 'success' && 'plan failed' || needs.plan.outputs.match == 'error' && format('{0}, MeshLLM check failed', needs.build.result) || needs.build.result }}
+          RESULT: ${{ needs.plan.result != 'success' && 'plan failed' || (needs.plan.outputs.match == 'error' || needs.plan.outputs.release_match == 'error') && format('{0}, MeshLLM check failed', needs.build.result) || needs.build.result }}
           BUZZ_APP_REV: ${{ needs.plan.outputs.rev }}
           RELEASE_MATCH: ${{ needs.plan.outputs.release_match }}
           BUILT_WITH: ${{ needs.plan.outputs.nixpkgs_ref }}

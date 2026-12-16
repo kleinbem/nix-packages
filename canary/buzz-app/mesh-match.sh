@@ -41,16 +41,21 @@ mesh_file() {
 # lived in MeshLLM's tree (skippy/ on main before the split, the root before
 # that); since Mesh-LLM/mesh-llm#3193 MeshLLM pins a Skippy release instead.
 versions() {
-  local repo=$1 ref=$2 validation ffi pin rc=0
+  local repo=$1 ref=$2 validation ffi pin file rc=0
   validation="$(mesh_file "$repo" "$ref" skippy/crates/skippy-protocol/src/validation.rs crates/skippy-protocol/src/validation.rs)" || rc=$?
   ((rc != 2)) || return 1
   if ((rc == 1)); then
-    pin="$(mesh_file "$repo" "$ref" scripts/skippy-pin.sh | sed -n 's/^pin_rev="\([0-9a-f]\{40\}\)"$/\1/p' | head -n 1)" || true
+    rc=0
+    file="$(mesh_file "$repo" "$ref" scripts/skippy-pin.sh)" || rc=$?
+    ((rc != 2)) || return 1
+    pin="$(sed -n 's/^pin_rev="\([0-9a-f]\{40\}\)"$/\1/p' <<<"$file" | head -n 1)"
     # Since Mesh-LLM/mesh-llm#3410 the crates track Skippy main and only Cargo.lock holds the commit.
     if [[ -z $pin ]]; then
-      pin="$(mesh_file "$repo" "$ref" Cargo.lock |
-        awk '/^name = "skippy-ffi"$/ { found = 1 } found && !done && /^source = / { print; done = 1 }' |
-        sed -n 's|^source = "git+https://github.com/Mesh-LLM/skippy[^#]*#\([0-9a-f]\{40\}\)"$|\1|p')" || true
+      rc=0
+      file="$(mesh_file "$repo" "$ref" Cargo.lock)" || rc=$?
+      ((rc != 2)) || return 1
+      pin="$(awk '/^name = "skippy-ffi"$/ { found = 1 } found && !done && /^source = / { print; done = 1 }' <<<"$file" |
+        sed -n 's|^source = "git+https://github.com/Mesh-LLM/skippy[^#]*#\([0-9a-f]\{40\}\)"$|\1|p')"
     fi
     [[ $repo == mesh-llm && -n $pin ]] || {
       echo "no skippy-protocol or Skippy pin at Mesh-LLM/$repo $ref" >&2
@@ -59,7 +64,9 @@ versions() {
     versions skippy "$pin"
     return
   fi
-  ffi="$(mesh_file "$repo" "$ref" skippy/crates/skippy-ffi/src/lib.rs crates/skippy-ffi/src/lib.rs)" || true
+  rc=0
+  ffi="$(mesh_file "$repo" "$ref" skippy/crates/skippy-ffi/src/lib.rs crates/skippy-ffi/src/lib.rs)" || rc=$?
+  ((rc != 2)) || return 1
   local generation abi
   generation="$(sed -n 's/^pub const STAGE_PROTOCOL_GENERATION: u32 = \([0-9]*\);/\1/p' <<<"$validation")"
   abi="$(sed -n 's/^pub const ABI_VERSION_[A-Z]*: u32 = \([0-9]*\);/\1/p' <<<"$ffi" | paste -sd .)"
