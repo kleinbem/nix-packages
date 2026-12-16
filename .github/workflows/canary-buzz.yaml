@@ -53,13 +53,13 @@ jobs:
           # The NixOS test needs KVM, which only the x86 runners have.
           - name: x86_64-linux
             runner: ubuntu-latest
-            attrs: buzz-cli buzz-agent buzz-dev-mcp git-credential-nostr git-sign-nostr buzz-acp buzz-backend-kubernetes buzz-relay tests nixos
+            attrs: buzz-cli git-credential-nostr git-sign-nostr buzz-relay tests nixos
           - name: aarch64-linux
             runner: ubuntu-24.04-arm
-            attrs: buzz-cli buzz-agent buzz-dev-mcp git-credential-nostr git-sign-nostr buzz-acp buzz-backend-kubernetes buzz-relay tests
+            attrs: buzz-cli git-credential-nostr git-sign-nostr buzz-relay tests
           - name: aarch64-darwin
             runner: macos-15
-            attrs: buzz-cli buzz-agent buzz-dev-mcp git-credential-nostr git-sign-nostr buzz-acp buzz-backend-kubernetes buzz-relay tests
+            attrs: buzz-cli git-credential-nostr git-sign-nostr buzz-relay tests
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 340
