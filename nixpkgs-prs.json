@@ -26,8 +26,8 @@
     "pr": 577918,
     "owner": "kleinbem",
     "repo": "nixpkgs",
-    "rev": "3a335e9e234feec1b270be2fb8615e14a801b378",
-    "narHash": "sha256-jdSUvq2H92RchAxJ3h4KF4lmsZiNCvcacPET2aFKcoc=",
+    "rev": "d6778ca48ff9cb50cf637bb9a89b9a399271d0d0",
+    "narHash": "sha256-ivpECuHaNcvACoJsQcBAp3h/lMckeBiTBbxWuB1r028=",
     "attrs": [
       "buzz-app"
     ],
