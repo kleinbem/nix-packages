@@ -16,6 +16,13 @@ let
     // {
       name = "source";
     };
+
+  # Only commits with the ONNX crate (Mesh-LLM/skippy#352) link ONNX Runtime.
+  onnx =
+    final:
+    final.lib.optionalAttrs (builtins.pathExists "${skippySrc}/crates/skippy-onnx") (
+      import ./onnx.nix final
+    );
 in
 final: prev: {
   skippy-native-runtime = prev.skippy-native-runtime.overrideAttrs (
@@ -113,16 +120,33 @@ final: prev: {
     src = skippySrc;
     cargoDeps = final.rustPlatform.importCargoLock { lockFile = "${skippySrc}/Cargo.lock"; };
     # Skippy after v0.80.5 pulls in tokenizers' onig feature on Darwin.
-    buildInputs =
-      (old.buildInputs or [ ]) ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma;
+    buildInputs = final.lib.unique (
+      (old.buildInputs or [ ])
+      ++ final.lib.optional final.stdenv.hostPlatform.isDarwin final.oniguruma
+      ++ (onnx final).buildInputs or [ ]
+    );
+    env = (old.env or { }) // (onnx final).env or { };
     # WORKAROUND(skippy): upstream: Mesh-LLM/skippy#293 (tracking: kleinbem/nix-packages#378)
     # Local resource planning asks the runtime for its devices, and these
     # tests never load one in a dynamic build. Drop once Mesh-LLM/skippy#293 lands.
-    checkFlags = (old.checkFlags or [ ]) ++ [
-      "--skip=local_model::tests::local_model_passes_projector_to_shared_stage"
-      "--skip=local_model::tests::local_model_uses_verified_identity_and_shared_stage_options"
-      "--skip=multi_model::tests::cached_hub_reference_and_local_path_get_the_same_ids_as_single_serve"
-    ];
+    checkFlags =
+      (old.checkFlags or [ ])
+      ++ [
+        "--skip=local_model::tests::local_model_passes_projector_to_shared_stage"
+        "--skip=local_model::tests::local_model_uses_verified_identity_and_shared_stage_options"
+        "--skip=multi_model::tests::cached_hub_reference_and_local_path_get_the_same_ids_as_single_serve"
+      ]
+      # The sandbox has no /sys, so on aarch64-linux ONNX Runtime's cpuinfo writes
+      # errors to stderr (pytorch/cpuinfo#143), which these tests expect empty.
+      ++
+        final.lib.optionals
+          (onnx final ? env && final.stdenv.hostPlatform.isLinux && final.stdenv.hostPlatform.isAarch64)
+          [
+            "--skip=example_config_is_one_json_document_on_stdout"
+            "--skip=jsonl_error_is_terminal_versioned_event"
+            "--skip=jsonl_syntax_error_is_structured_too"
+            "--skip=models_list_uses_hugging_face_cache_without_native_runtime_or_network"
+          ];
     postInstall =
       builtins.replaceStrings
         [ "MESH_LLM_NATIVE_RUNTIME_BUNDLE_DIR" ]

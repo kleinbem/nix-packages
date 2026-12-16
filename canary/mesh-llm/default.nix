@@ -93,6 +93,12 @@ let
         else
           throw "MeshLLM ${rev} has neither llama.cpp upstream.txt nor a Skippy pin (scripts/skippy-pin.sh or Cargo.toml)";
       skippySrc = github "Mesh-LLM" "skippy" skippyRev;
+      # Only commits that serve Skippy's ONNX models (Mesh-LLM/mesh-llm#3305) link ONNX Runtime.
+      onnx =
+        final:
+        final.lib.optionalAttrs (builtins.any (package: package.name == "ort-sys")
+          (builtins.fromTOML (builtins.readFile "${meshLlmSrc}/Cargo.lock")).package
+        ) (import ../skippy/onnx.nix final);
     in
     [
       (import ../skippy/overlay.nix { inherit skippySrc llamaCppBuild; })
@@ -105,7 +111,19 @@ let
             allowBuiltinFetchGit = true;
           };
           cargoTestFlags = [ "--workspace" ];
-          checkFlags = [ ];
+          # As for skippy: ONNX Runtime's cpuinfo writes to stderr on aarch64-linux
+          # in the sandbox (pytorch/cpuinfo#143), which these tests expect empty.
+          checkFlags =
+            final.lib.optionals
+              (onnx final ? env && final.stdenv.hostPlatform.isLinux && final.stdenv.hostPlatform.isAarch64)
+              [
+                "--skip=compiled_build_contract_needs_no_runtime_or_user_state"
+                "--skip=status_json_prints_the_node_payloads"
+              ];
+          # The shell completion tests run compgen, which stdenv's bash lacks.
+          nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ final.bashInteractive ];
+          buildInputs = final.lib.unique ((old.buildInputs or [ ]) ++ (onnx final).buildInputs or [ ]);
+          env = (old.env or { }) // (onnx final).env or { };
           # Skippy's runtime-loading tests moved out of this workspace; leaving
           # MESH_LLM_NATIVE_RUNTIME_BUNDLE_DIR set trips mesh-llm-commands'
           # discovery tests (upstream: Mesh-LLM/mesh-llm#3193).
