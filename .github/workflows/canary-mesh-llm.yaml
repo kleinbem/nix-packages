@@ -64,6 +64,8 @@ jobs:
             attrs: runtime-rocm
           - name: x86_64-linux CUDA runtime
             runner: ubuntu-latest
+            # Lost its runner mid-build without swap, as the other Linux jobs did.
+            swap: true
             attrs: runtime-cuda
             config: '{ allowUnfree = true; cudaCapabilities = [ "7.5" "12.0" ]; }'
           - name: aarch64-linux
