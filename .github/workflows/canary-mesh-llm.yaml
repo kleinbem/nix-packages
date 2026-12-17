@@ -55,16 +55,17 @@ jobs:
             runner: ubuntu-latest
             swap: true
             attrs: native-runtime mesh-llm skippy client-ready network network-skippy goose plugin-contract nixos
-          # The GPU runtimes build without a GPU; one ROCm target is enough.
-          # Split ROCm and CUDA into separate jobs so each gets the full
-          # 340-minute timeout instead of hitting it sequentially.
+          # The GPU runtimes build without a GPU, each in its own job for the
+          # full timeout. One ROCm target is enough; CUDA builds the oldest and
+          # newest capability, since all ten ran into the 340-minute limit
+          # (8.7 runs on real hardware in kleinbem/mesh-llm-gpu).
           - name: x86_64-linux ROCm runtime
             runner: ubuntu-latest
             attrs: runtime-rocm
           - name: x86_64-linux CUDA runtime
             runner: ubuntu-latest
             attrs: runtime-cuda
-            config: '{ allowUnfree = true; }'
+            config: '{ allowUnfree = true; cudaCapabilities = [ "7.5" "12.0" ]; }'
           - name: aarch64-linux
             runner: ubuntu-24.04-arm
             swap: true
