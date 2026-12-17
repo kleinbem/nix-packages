@@ -9,7 +9,12 @@
 }:
 
 let
-  buzzSource = import ../buzz/source.nix { inherit fetchFromGitHub; };
+  # Buzz main removed this crate; stays on the last release that has it.
+  # upstream: block/buzz#10347 tracking: kleinbem/nix-packages#446
+  buzzSource = import ../buzz/source.nix {
+    inherit fetchFromGitHub;
+    sourceFile = ../buzz/agent-source.json;
+  };
 in
 rustPlatform.buildRustPackage {
   pname = "buzz-agent";
