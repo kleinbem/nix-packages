@@ -10,16 +10,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "mesh-dev";
-  version = "0.3.1";
+  version = "0.3.2";
 
   src = fetchFromGitHub {
     owner = "kleinbem";
     repo = "mesh-dev-plugin";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-CBB7XyT6Nq5hQqo5nNpngpeLCz50x7fID8z3cnJ/RVw=";
+    hash = "sha256-nW/uR2lRqsCpPXr6D5NfEJ0sPCCqEM3nAaMCRpGg5GA=";
   };
 
-  cargoHash = "sha256-aThSOa/3kixzd9cBUolT9xMcb7KonGIB5276WXhwXlA=";
+  cargoHash = "sha256-yEjcDDbHoNYp2pWHQGwLNXBM06fTDACFRUU9anTgEwE=";
 
   nativeBuildInputs = [
     pkg-config
