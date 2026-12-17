@@ -15,8 +15,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "kleinbem";
     repo = "mesh-dev-plugin";
-    rev = "92df3648b167a889c043d8125e26b64fc2ad175a";
-    hash = "sha256-XanMS3WZk1ZgidAQp5WFDhtr/ePPuoQLa4s+A0E8ocY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-nW/uR2lRqsCpPXr6D5NfEJ0sPCCqEM3nAaMCRpGg5GA=";
   };
 
   cargoHash = "sha256-yEjcDDbHoNYp2pWHQGwLNXBM06fTDACFRUU9anTgEwE=";
