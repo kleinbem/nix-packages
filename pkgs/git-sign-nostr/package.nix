@@ -13,6 +13,12 @@ rustPlatform.buildRustPackage {
   pname = "git-sign-nostr";
   inherit (buzzSource) version src cargoHash;
 
+  patches = [
+    # Main validates the curve point only in parse_envelope; check the other
+    # three owner-key paths too (upstream: block/buzz#6175).
+    ./fix-bip340-pubkey-validation.patch
+  ];
+
   nativeBuildInputs = [ makeWrapper ];
   nativeCheckInputs = [ git ];
 
