@@ -15,7 +15,7 @@ is everything else the fleet needs.
 
 | Attribute | What it is |
 |---|---|
-| `buzz-cli`, `buzz-acp`, `buzz-agent`, `buzz-dev-mcp`, `git-credential-nostr`, `git-sign-nostr` | The Buzz workspace's Rust crates, one pinned source (`pkgs/buzz/source.json`). Staged for NixOS/nixpkgs#570552; `buzz-cli` is already in nixpkgs. |
+| `buzz-cli`, `buzz-acp`, `buzz-agent`, `buzz-dev-mcp`, `git-credential-nostr`, `git-sign-nostr` | The Buzz workspace's Rust crates. `buzz-cli` and the nostr crates follow Buzz main (`pkgs/buzz/source.json`); `buzz-acp`, `buzz-agent` and `buzz-dev-mcp` stay on desktop-v0.5.30 (`pkgs/buzz/agent-source.json`), the last release before Buzz removed them (kleinbem/nix-packages#446). Staged for NixOS/nixpkgs#570552; `buzz-cli` is already in nixpkgs. |
 | `aittributor` | Git prepare-commit-msg hook that adds AI agent attribution (block/aittributor). Not in nixpkgs yet; written in nixpkgs form. |
 | `lhm` | Merges system, user and repo lefthook configs into one set of git hooks (block/lhm). Not in nixpkgs yet; written in nixpkgs form. |
 | `block-review` | LLM code reviewer for git changes, built on Goose (block/review; binary `review`). Not in nixpkgs yet; written in nixpkgs form. |
