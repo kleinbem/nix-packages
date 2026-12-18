@@ -99,6 +99,7 @@ prPackages
   # previews included.
   buzz-app-preview = pkgs.callPackage ./pkgs/buzz-app-preview/package.nix {
     inherit (prPackages) buzz-app;
+    skippy-native-runtime = prPackages.skippy-native-runtime or pkgs.skippy-native-runtime;
   };
 
   # Git prepare-commit-msg hook that adds AI agent attribution (block/aittributor).

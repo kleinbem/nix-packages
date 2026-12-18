@@ -46,17 +46,23 @@ if [[ $(jq -r .tag "$json") == "$tag" && $(jq -r .pnpmHash "$json") == sha256-* 
 fi
 log "updating to $tag"
 
-# Does the tag pin a MeshLLM matching the one buzz-app is built with (the
-# nixpkgs PR's skippy-native-runtime)? Then the 0.80 patch is not needed.
-pr_entry="$(jq -c '.["buzz-app"]' nixpkgs-prs.json)"
+# Does the tag pin a MeshLLM matching the skippy-native-runtime a match builds
+# with (default.nix: the mesh-llm PR's, else nixpkgs')? Then the recipe's 0.80
+# patch is not needed.
+runtime_entry="$(jq -c '.["mesh-llm"] // empty' nixpkgs-prs.json)"
+if [[ -n $runtime_entry ]]; then
+  runtime_repo="$(jq -r '.owner + "/" + .repo' <<<"$runtime_entry")"
+  runtime_ref="$(jq -r .rev <<<"$runtime_entry")"
+else
+  runtime_repo="$(jq -r '.nodes.nixpkgs.locked | .owner + "/" + .repo' flake.lock)"
+  runtime_ref="$(jq -r .nodes.nixpkgs.locked.rev flake.lock)"
+fi
 match="$(
-  BUZZ_APP_REV="$tag" \
-    NIXPKGS_REPO="$(jq -r '.owner + "/" + .repo' <<<"$pr_entry")" \
-    NIXPKGS_REF="$(jq -r .rev <<<"$pr_entry")" \
+  BUZZ_APP_REV="$tag" NIXPKGS_REPO="$runtime_repo" NIXPKGS_REF="$runtime_ref" \
     canary/buzz-app/mesh-match.sh | sed -n 's/^match=//p'
 )"
 [[ $match == true || $match == false ]] || err "could not compare MeshLLM versions for $tag"
-log "MeshLLM matches nixpkgs: $match"
+log "MeshLLM matches $runtime_repo@$runtime_ref's runtime: $match"
 
 hash="$(nix-prefetch-url --unpack "https://github.com/block/buzz-app/archive/refs/tags/$tag.tar.gz")"
 hash="$(nix hash convert --hash-algo sha256 --to sri "$hash")"
