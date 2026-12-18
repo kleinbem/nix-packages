@@ -48,8 +48,9 @@ if [[ -n $runtime_entry ]]; then
   runtime_repo="$(jq -r '.owner + "/" + .repo' <<<"$runtime_entry")"
   runtime_ref="$(jq -r .rev <<<"$runtime_entry")"
 else
-  runtime_repo="$(jq -r '.nodes.nixpkgs.locked | .owner + "/" + .repo' flake.lock)"
-  runtime_ref="$(jq -r .nodes.nixpkgs.locked.rev flake.lock)"
+  # The root's own nixpkgs; another input's can take the name nixpkgs.
+  runtime_repo="$(jq -r '.nodes[.nodes[.root].inputs.nixpkgs].locked | .owner + "/" + .repo' flake.lock)"
+  runtime_ref="$(jq -r '.nodes[.nodes[.root].inputs.nixpkgs].locked.rev' flake.lock)"
 fi
 match="$(
   BUZZ_APP_REV="$tag" NIXPKGS_REPO="$runtime_repo" NIXPKGS_REF="$runtime_ref" \
