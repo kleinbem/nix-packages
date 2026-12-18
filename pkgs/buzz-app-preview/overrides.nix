@@ -19,31 +19,39 @@
 old:
 let
   oldCargoPatches = old.cargoPatches or [ ];
+  oldPatches = old.patches or [ ];
   # The recipe's MeshLLM bump patch, dropped while buzz-app's own pin matches
   # the runtime, as since 0.81 (upstream: block/buzz-app#5295).
   cargoPatches = if meshMatch then [ ] else oldCargoPatches;
+
+  # [ from to ] pairs for postPatch.
+  postPatchFixes = [
+    # Newer sources may already run printenv from PATH
+    # (https://github.com/block/buzz-app/pull/2417, /pull/4438).
+    # tracking: NixOS/nixpkgs#577918
+    [
+      "--replace-fail /usr/bin/printenv"
+      "--replace-quiet /usr/bin/printenv"
+    ]
+    [
+      "--replace-fail '\"/usr/bin/printenv\"'"
+      "--replace-quiet '\"/usr/bin/printenv\"'"
+    ]
+  ]
+  # Skippy's crates.io skippy-native-runtime (MeshLLM 0.81) has no
+  # RUNTIME_VERSION file; its release is the crate version.
+  # tracking: NixOS/nixpkgs#577918
+  ++ lib.optional meshMatch [
+    "runtimeVersion=$(cat \"$cargoDepsCopy\"/*/skippy-native-runtime-*/RUNTIME_VERSION)"
+    "runtimeVersion=$(sed -n 's/^version = \"\\(.*\\)\"$/\\1/p' \"$cargoDepsCopy\"/*/skippy-native-runtime-*/Cargo.toml | head -n 1)"
+  ];
 in
 {
   inherit src;
-  patches = lib.subtractLists oldCargoPatches (old.patches or [ ]) ++ cargoPatches;
-  # Newer sources may already run printenv from PATH
-  # (https://github.com/block/buzz-app/pull/2417, /pull/4438).
-  postPatch = builtins.replaceStrings (
-    [
-      "--replace-fail /usr/bin/printenv"
-      "--replace-fail '\"/usr/bin/printenv\"'"
-    ]
-    # Skippy's crates.io skippy-native-runtime (MeshLLM 0.81) has no
-    # RUNTIME_VERSION file; its release is the crate version.
-    # tracking: NixOS/nixpkgs#577918
-    ++ lib.optional meshMatch "runtimeVersion=$(cat \"$cargoDepsCopy\"/*/skippy-native-runtime-*/RUNTIME_VERSION)"
-  ) (
-    [
-      "--replace-quiet /usr/bin/printenv"
-      "--replace-quiet '\"/usr/bin/printenv\"'"
-    ]
-    ++ lib.optional meshMatch "runtimeVersion=$(sed -n 's/^version = \"\\(.*\\)\"$/\\1/p' \"$cargoDepsCopy\"/*/skippy-native-runtime-*/Cargo.toml | head -n 1)"
-  ) (old.postPatch or "");
+  patches = if meshMatch then lib.subtractLists oldCargoPatches oldPatches else oldPatches;
+  postPatch = builtins.replaceStrings (map lib.head postPatchFixes) (map lib.last postPatchFixes) (
+    old.postPatch or ""
+  );
   # MeshLLM 0.81's crates bring tokenizers' onig_sys, which wants the system
   # oniguruma (RUSTONIG_SYSTEM_LIBONIG on darwin).
   # tracking: NixOS/nixpkgs#577918

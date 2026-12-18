@@ -47,9 +47,9 @@ fi
 log "updating to $tag"
 
 # Does the tag pin a MeshLLM matching the skippy-native-runtime a match builds
-# with (default.nix: the mesh-llm PR's, else nixpkgs')? Then the recipe's 0.80
-# patch is not needed.
-runtime_entry="$(jq -c '.["mesh-llm"] // empty' nixpkgs-prs.json)"
+# with (default.nix: the PR entry that exports it, else nixpkgs')? Then the
+# recipe's 0.80 patch is not needed.
+runtime_entry="$(jq -c '[.[] | select(.attrs | index("skippy-native-runtime"))] | first // empty' nixpkgs-prs.json)"
 if [[ -n $runtime_entry ]]; then
   runtime_repo="$(jq -r '.owner + "/" + .repo' <<<"$runtime_entry")"
   runtime_ref="$(jq -r .rev <<<"$runtime_entry")"
