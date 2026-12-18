@@ -40,12 +40,6 @@ tag="$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/block/buzz-app/rele
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || err "unexpected newest tag: $tag"
 version="${tag#v}"
 
-if [[ $(jq -r .tag "$json") == "$tag" && $(jq -r .pnpmHash "$json") == sha256-* ]]; then
-  log "already at $tag"
-  exit 0
-fi
-log "updating to $tag"
-
 # Does the tag pin a MeshLLM matching the skippy-native-runtime a match builds
 # with (default.nix: the PR entry that exports it, else nixpkgs')? Then the
 # recipe's 0.80 patch is not needed.
@@ -63,6 +57,14 @@ match="$(
 )"
 [[ $match == true || $match == false ]] || err "could not compare MeshLLM versions for $tag"
 log "MeshLLM matches $runtime_repo@$runtime_ref's runtime: $match"
+
+# A runtime repin can change the match for the current tag too: then rebuild it.
+if [[ $(jq -r .tag "$json") == "$tag" && $(jq -r .pnpmHash "$json") == sha256-* &&
+  $(jq -r .meshMatch "$json") == "$match" ]]; then
+  log "already at $tag"
+  exit 0
+fi
+log "updating to $tag"
 
 hash="$(nix-prefetch-url --unpack "https://github.com/block/buzz-app/archive/refs/tags/$tag.tar.gz")"
 hash="$(nix hash convert --hash-algo sha256 --to sri "$hash")"
