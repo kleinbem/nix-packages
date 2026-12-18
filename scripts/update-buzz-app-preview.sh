@@ -40,23 +40,32 @@ tag="$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/block/buzz-app/rele
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || err "unexpected newest tag: $tag"
 version="${tag#v}"
 
-if [[ $(jq -r .tag "$json") == "$tag" && $(jq -r .pnpmHash "$json") == sha256-* ]]; then
+# Does the tag pin a MeshLLM matching the skippy-native-runtime a match builds
+# with (default.nix: the PR entry that exports it, else nixpkgs')? Then the
+# recipe's 0.80 patch is not needed.
+runtime_entry="$(jq -c '[.[] | select(.attrs | index("skippy-native-runtime"))] | first // empty' nixpkgs-prs.json)"
+if [[ -n $runtime_entry ]]; then
+  runtime_repo="$(jq -r '.owner + "/" + .repo' <<<"$runtime_entry")"
+  runtime_ref="$(jq -r .rev <<<"$runtime_entry")"
+else
+  # The root's own nixpkgs; another input's can take the name nixpkgs.
+  runtime_repo="$(jq -r '.nodes[.nodes[.root].inputs.nixpkgs].locked | .owner + "/" + .repo' flake.lock)"
+  runtime_ref="$(jq -r '.nodes[.nodes[.root].inputs.nixpkgs].locked.rev' flake.lock)"
+fi
+match="$(
+  BUZZ_APP_REV="$tag" NIXPKGS_REPO="$runtime_repo" NIXPKGS_REF="$runtime_ref" \
+    canary/buzz-app/mesh-match.sh | sed -n 's/^match=//p'
+)"
+[[ $match == true || $match == false ]] || err "could not compare MeshLLM versions for $tag"
+log "MeshLLM matches $runtime_repo@$runtime_ref's runtime: $match"
+
+# A runtime repin can change the match for the current tag too: then rebuild it.
+if [[ $(jq -r .tag "$json") == "$tag" && $(jq -r .pnpmHash "$json") == sha256-* &&
+  $(jq -r .meshMatch "$json") == "$match" ]]; then
   log "already at $tag"
   exit 0
 fi
 log "updating to $tag"
-
-# Does the tag pin a MeshLLM matching the one buzz-app is built with (the
-# nixpkgs PR's skippy-native-runtime)? Then the 0.80 patch is not needed.
-pr_entry="$(jq -c '.["buzz-app"]' nixpkgs-prs.json)"
-match="$(
-  BUZZ_APP_REV="$tag" \
-    NIXPKGS_REPO="$(jq -r '.owner + "/" + .repo' <<<"$pr_entry")" \
-    NIXPKGS_REF="$(jq -r .rev <<<"$pr_entry")" \
-    canary/buzz-app/mesh-match.sh | sed -n 's/^match=//p'
-)"
-[[ $match == true || $match == false ]] || err "could not compare MeshLLM versions for $tag"
-log "MeshLLM matches nixpkgs: $match"
 
 hash="$(nix-prefetch-url --unpack "https://github.com/block/buzz-app/archive/refs/tags/$tag.tar.gz")"
 hash="$(nix hash convert --hash-algo sha256 --to sri "$hash")"

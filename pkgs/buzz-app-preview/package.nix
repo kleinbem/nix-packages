@@ -3,8 +3,13 @@
 # scripts/update-buzz-app-preview.sh moves source.json forward.
 {
   lib,
+  stdenv,
   buzz-app,
+  # The newer runtime (MeshLLM 0.81, NixOS/nixpkgs#601200), used while the tag
+  # pins a MeshLLM that matches it (source.json's meshMatch).
+  skippy-native-runtime,
   fetchFromGitHub,
+  oniguruma,
   rustPlatform,
 }:
 
@@ -15,36 +20,24 @@ let
     repo = "buzz-app";
     inherit (info) tag hash;
   };
+  base = if info.meshMatch then buzz-app.override { inherit skippy-native-runtime; } else buzz-app;
+  overrides = import ./overrides.nix {
+    inherit
+      lib
+      stdenv
+      oniguruma
+      rustPlatform
+      src
+      ;
+    inherit (info) cargoHash pnpmHash meshMatch;
+    vendorName = "buzz-app-${info.version}-vendor";
+  };
 in
-buzz-app.overrideAttrs (
+base.overrideAttrs (
   old:
-  let
-    # The 0.80 bump patch, until the tag pins a MeshLLM matching nixpkgs'
-    # (https://github.com/block/buzz-app/pull/4209).
-    cargoPatches = if info.meshMatch then [ ] else old.cargoPatches or [ ];
-  in
-  {
+  overrides old
+  // {
     inherit (info) version;
-    inherit src;
-    patches = lib.subtractLists (old.cargoPatches or [ ]) (old.patches or [ ]) ++ cargoPatches;
-    # Newer tags may already run printenv from PATH
-    # (https://github.com/block/buzz-app/pull/2417, /pull/4438).
-    postPatch =
-      builtins.replaceStrings
-        [ "--replace-fail /usr/bin/printenv" "--replace-fail '\"/usr/bin/printenv\"'" ]
-        [ "--replace-quiet /usr/bin/printenv" "--replace-quiet '\"/usr/bin/printenv\"'" ]
-        (old.postPatch or "");
-    cargoDeps = rustPlatform.fetchCargoVendor {
-      name = "buzz-app-${info.version}-vendor";
-      inherit src;
-      patches = cargoPatches;
-      hash = info.cargoHash;
-    };
-    pnpmDeps = old.pnpmDeps.overrideAttrs {
-      inherit src;
-      outputHash = info.pnpmHash;
-      outputHashAlgo = "sha256";
-    };
     meta = old.meta // {
       description = "${old.meta.description} (newest release tag, previews included)";
     };
