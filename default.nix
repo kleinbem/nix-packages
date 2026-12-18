@@ -98,7 +98,7 @@ prPackages
   # Buzz desktop app (nixpkgs#577918's buzz-app) at the newest release tag,
   # previews included.
   buzz-app-preview = pkgs.callPackage ./pkgs/buzz-app-preview/package.nix {
-    inherit (prPackages) buzz-app;
+    buzz-app = prPackages.buzz-app or pkgs.buzz-app;
     skippy-native-runtime = prPackages.skippy-native-runtime or pkgs.skippy-native-runtime;
   };
 
