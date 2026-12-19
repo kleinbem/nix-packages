@@ -19,7 +19,7 @@ let
 
   # berd 0.6.5's sherpa-onnx-sys 1.12.40 bindings segfault against sherpa-onnx 2.x
   # (parakeet speech-to-text); build it on 1.13.8 until a berd release moves to 2.x
-  # (no-link: not yet reported to block/berd).
+  # (tracking: kleinbem/nix-packages#467).
   sherpa-onnx-1 =
     (import (builtins.fetchTarball {
       url = "https://github.com/NixOS/nixpkgs/archive/c555305170f8bdcc9d420912c04cdf3d6d61d08c.tar.gz";
