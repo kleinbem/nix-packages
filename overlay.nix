@@ -24,14 +24,18 @@ let
     (import (builtins.fetchTarball {
       url = "https://github.com/NixOS/nixpkgs/archive/c555305170f8bdcc9d420912c04cdf3d6d61d08c.tar.gz";
       sha256 = "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=";
-    }) { inherit (final.stdenv.hostPlatform) system; }).sherpa-onnx;
+    }) { inherit (prev.stdenv.hostPlatform) system; }).sherpa-onnx;
   # Attribute names must not depend on package versions: that recurses.
-  berd = lib.optionalAttrs (prPackages ? berd) {
+  # Also covers berd from nixpkgs itself once its PR merges (tracking: NixOS/nixpkgs#580616).
+  berd = lib.optionalAttrs (prPackages ? berd || prev ? berd) {
     berd =
+      let
+        base = prPackages.berd or prev.berd;
+      in
       if lib.versionAtLeast prev.sherpa-onnx.version "2" then
-        prPackages.berd.override { sherpa-onnx = sherpa-onnx-1; }
+        base.override { sherpa-onnx = sherpa-onnx-1; }
       else
-        prPackages.berd;
+        base;
   };
 in
 prPackages // berd // lib.filterAttrs (n: _: !isReserved n && !lib.elem n prAttrs) nurAttrs
