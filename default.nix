@@ -34,6 +34,9 @@ let
     };
 in
 prPackages
+// pkgs.lib.optionalAttrs (prPackages ? berd) {
+  berd = import ./berd-sherpa-onnx.nix pkgs prPackages.berd;
+}
 // {
   # MeshLLM with one GPU backend, whatever the host's nixpkgs config sets
   # globally (plain mesh-llm follows cudaSupport/rocmSupport, else CPU).
