@@ -51,16 +51,6 @@
       "buzz-relay": "nixos/modules/services/networking/buzz-relay.nix"
     }
   },
-  "distrobox": {
-    "pr": 595737,
-    "owner": "r-ryantm",
-    "repo": "nixpkgs",
-    "rev": "2ace0e1e07a7bc4ab68cb3efd5cd6d77bcbab6ea",
-    "narHash": "sha256-bNSs6360BRmQ/1ZONQWQ2XYcZTf+WarEHAAS3inS/qQ=",
-    "attrs": [
-      "distrobox"
-    ]
-  },
   "gnomeExtensions.arcmenu": {
     "pr": 588459,
     "owner": "kleinbem",
