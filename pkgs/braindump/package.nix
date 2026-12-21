@@ -9,13 +9,13 @@
 # Upstream has no releases or tags yet; the version is the commit's date.
 buildGoModule (finalAttrs: {
   pname = "braindump";
-  version = "0-unstable-2026-12-14";
+  version = "0-unstable-2026-12-21";
 
   src = fetchFromGitHub {
     owner = "block";
     repo = "braindump";
-    rev = "48249bc19112986afffc724c0a5609bbb972885d";
-    hash = "sha256-tpbSlOfIgtb1rN0yK1OLYtY0r0LTEjiaavmYqGzZOY4=";
+    rev = "38bb59457589fa38d28d675f0d32c8488da338f9";
+    hash = "sha256-grWs4n2m3hQchGkVastLdcfW0zuVDqGujgmx26Fgi0A=";
   };
 
   vendorHash = "sha256-gM8vBy+1fKOOEh5MUIFJHqtGFp4QZrECF+ZWcIsQ7Ew=";
