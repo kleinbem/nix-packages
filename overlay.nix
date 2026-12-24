@@ -16,11 +16,5 @@ let
   prAttrs = lib.concatMap (entry: entry.attrs) (lib.attrValues prs.entries);
   nurAttrs = import ./default.nix { pkgs = prev; };
   prPackages = prs.overlay final prev;
-
-  # Attribute names must not depend on package versions: that recurses.
-  # Also covers berd from nixpkgs itself once its PR merges (tracking: NixOS/nixpkgs#580616).
-  berd = lib.optionalAttrs (prPackages ? berd || prev ? berd) {
-    berd = import ./berd-sherpa-onnx.nix prev (prPackages.berd or prev.berd);
-  };
 in
-prPackages // berd // lib.filterAttrs (n: _: !isReserved n && !lib.elem n prAttrs) nurAttrs
+prPackages // lib.filterAttrs (n: _: !isReserved n && !lib.elem n prAttrs) nurAttrs
