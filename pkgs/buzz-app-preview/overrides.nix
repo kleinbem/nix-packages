@@ -63,7 +63,7 @@ in
     ++ [
       "--skip=federated_identity::store::tests::only_me_reads_buzz_apps_records_and_both_keep_their_own"
     ]
-    # Reads $USER, which the darwin sandbox doesn't set (tracking: kleinbem/nix-packages#447).
+    # Reads $USER, which the darwin sandbox doesn't set (upstream: block/buzz-app#6287).
     # ffmpeg_install attempts a download/installer prompt in the darwin sandbox (tracking: kleinbem/nix-packages#463).
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
       "--skip=update_channels::tests::a_bundle_this_user_cannot_move_stays_manual"
