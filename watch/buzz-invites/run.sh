@@ -97,7 +97,7 @@ curl -fsS -m 30 'https://hn.algolia.com/api/v1/search_by_date?query=communities.
 # GitHub issues and PRs, with their comments; code search doesn't cover them.
 if hits="$(gh api -X GET search/issues -f per_page=100 -f sort=updated -f order=desc \
   -f q="\"communities.buzz.xyz/invite\" -repo:${GITHUB_REPOSITORY:-kleinbem/nix-packages}" \
-  --jq '.items[] | {text: (.body // ""), source: .html_url, date: ((.updated_at // .created_at) | fromdateiso8601),
+  --jq '.items[] | {text: (.body // ""), source: .html_url, date: (.created_at | fromdateiso8601),
                      comments: .comments_url, count: .comments} | @json' 2>&1)"; then
   while read -r hit; do
     [[ -z $hit ]] && continue
@@ -208,8 +208,8 @@ jq -r --argjson joined "$joined" --argjson now "$now" --argjson max "$max_age" '
   | map(sort_by(-.first_seen))
   | sort_by(.[0].community)
   | (["Buzz community invites seen in public places. Opaque invites use a 30-day display window; "
-      + "\"~\" marks an upper bound counted from the earliest recorded date (post/edit date on Nostr, "
-      + "Hacker News and GitHub issues, last-modifying commit on GitHub files, else first collection), "
+      + "\"~\" marks an upper bound counted from the earliest recorded date (post date on Nostr, "
+      + "Hacker News and GitHub issues, edit date on GitHub comments, last-modifying commit on GitHub files, else first collection), "
       + "and a used-up or revoked invite still shows. Joined communities are in `watch/buzz-invites/joined.txt`.", "",
       "| Community | Invite | Posted | Valid until | Found in |",
       "|---|---|---|---|---|"]

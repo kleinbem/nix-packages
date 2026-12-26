@@ -26,7 +26,12 @@ def log(method, target):
 async def _handle_request(reader, writer):
     # A traceback in the log would be read as contacted hosts. A request we
     # can't read is logged as <unparsed-request>, which the check reports.
-    errors = (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError)
+    errors = (
+        asyncio.IncompleteReadError,
+        asyncio.LimitOverrunError,
+        ValueError,
+        OSError,
+    )
     try:
         line = (await reader.readuntil(b"\r\n")).decode(errors="replace").strip()
         method, target = line.split(" ")[:2]
