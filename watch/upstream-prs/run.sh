@@ -9,14 +9,14 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 prs_file="${PRS_FILE:-$here/prs.txt}"
 ignore="${IGNORE:-kleinbem github-actions coderabbitai}"
-since="${SINCE:-$(date -u -d '8 days ago' +%Y-%m-%dT%H:%M:%SZ)}"
+since="$(date -u -d "${SINCE:-8 days ago}" +%Y-%m-%dT%H:%M:%SZ)"
 # Checks that run on every outside PR without a maintainer's approval.
 always='Security|Semgrep|zizmor|DCO|Reconcil|Stale|Previous Base'
 changed=false
 
 echo "| PR | State | What happened since ${since%%T*} |"
 echo "|---|---|---|"
-while read -r ref; do
+while read -r ref || [[ -n $ref ]]; do
   [[ -z $ref || $ref == \#* ]] && continue
   repo="${ref%%#*}" number="${ref##*#}"
   # gh issue view also answers for a PR, so fall back to it only when the
@@ -43,11 +43,11 @@ while read -r ref; do
           | if length > 0 then "new comments or reviews: " + join(", ") else empty end),
         ([.statusCheckRollup[]
           | select(((.name // .context) | test($always)) | not)
-          | select((.completedAt // "") > $since)] | length
+          | select((if .__typename == "StatusContext" then (.startedAt // "") else (.completedAt // "") end) > $since)] | length
           | if . > 0 then "CI ran (\(.) checks)" else empty end)
       ] | join("; ")' <<<"$pr")"
   state="$(jq -r '.state' <<<"$pr")"
-  line="$(jq -r '"[\(.title)](\(.url))"' <<<"$pr")"
+  line="$(jq -r '"[\(.title | gsub("\\|"; "\\|"))](\(.url))"' <<<"$pr")"
   if [[ -n $notes ]]; then
     changed=true
   else

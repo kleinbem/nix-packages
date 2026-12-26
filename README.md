@@ -35,7 +35,6 @@ is everything else the fleet needs.
 | `buzz-app` | The Buzz desktop app, NixOS/nixpkgs#577918. |
 | `berd` | Berd, Block's desktop app for AI agents on goose, NixOS/nixpkgs#580616. |
 | `mesh-llm`, `skippy-native-runtime` | MeshLLM 0.81, NixOS/nixpkgs#601200; `mesh-llm-cuda`, `mesh-llm-rocm` and `mesh-llm-vulkan` follow it. Pinned by hand (`"autoPin": false`): hosts run it as a service. |
-| `pi-acp` | Agent Client Protocol (ACP) adapter for Pi coding agent, NixOS/nixpkgs#584498. |
 | `amp-acp` | Agent Client Protocol (ACP) adapter for Amp coding agent, NixOS/nixpkgs#584499. |
 
 ### Everything else
@@ -51,7 +50,7 @@ is everything else the fleet needs.
 | `nix-detour` | CLI and web dashboard for temporary nixpkgs package holds and ahead PRs (`kleinbem-dev/nix-detour`). |
 | `nix-gantry` | CLI and manifest publisher for declarative atomic updates of NixOS `systemd-nspawn` containers (`kleinbem-dev/nix-gantry`). |
 
-`modules/nixos/` ships `langfuse` alongside `buzz-relay` (from its nixpkgs PR, exported verbatim via `nix-detour`). Upstream `services.buzz-relay` (NixOS/nixpkgs#574877) defaults `listenAddress` to `"127.0.0.1"` (set `"0.0.0.0"` when exposing directly with `openFirewall = true`), uses `environmentFiles` and freeform `settings` (e.g. `settings.BUZZ_S3_ENDPOINT`), and enables `settings.BUZZ_REQUIRE_RELAY_MEMBERSHIP` by default (requiring `settings.RELAY_OWNER_PUBKEY` and `environmentFiles`, or `settings.BUZZ_REQUIRE_RELAY_MEMBERSHIP = false`).
+`nixosModules` ships `langfuse` (from `modules/nixos/langfuse.nix`) alongside `buzz-relay` (from `nixpkgs-prs.json`, exported verbatim via `nix-detour`). Upstream `services.buzz-relay` (NixOS/nixpkgs#574877) defaults `listenAddress` to `"127.0.0.1"` (set `"0.0.0.0"` when exposing directly with `openFirewall = true`), uses `environmentFiles` and freeform `settings` (e.g. `settings.BUZZ_S3_ENDPOINT`), and enables `settings.BUZZ_REQUIRE_RELAY_MEMBERSHIP` by default (requiring `settings.RELAY_OWNER_PUBKEY` and `environmentFiles`, or `settings.BUZZ_REQUIRE_RELAY_MEMBERSHIP = false`).
 
 ## Rule for packages that are also ours in nixpkgs
 

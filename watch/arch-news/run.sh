@@ -17,10 +17,21 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 match = re.compile(sys.argv[1])
 since = datetime.now(timezone.utc) - timedelta(days=int(sys.argv[2]))
+items = []
 for item in ET.parse(sys.stdin).getroot().iter("item"):
     title = (item.findtext("title") or "").strip()
     link = (item.findtext("link") or "").strip()
-    published = parsedate_to_datetime(item.findtext("pubDate") or "")
+    raw_date = (item.findtext("pubDate") or "").strip()
+    if not raw_date:
+        continue
+    try:
+        published = parsedate_to_datetime(raw_date)
+    except (TypeError, ValueError):
+        continue
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=timezone.utc)
     if published >= since and match.search(title):
-        print(f"{title}\t{link}")
+        items.append((published, title, link))
+for _, title, link in sorted(items, key=lambda x: x[0], reverse=True):
+    print(f"{title}\t{link}")
 ' "$match" "$days"

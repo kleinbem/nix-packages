@@ -104,7 +104,7 @@ if hits="$(gh api -X GET search/issues -f per_page=100 -f sort=updated -f order=
     jq -c 'del(.comments, .count)' <<<"$hit" | collect_posts
     [[ $(jq -r .count <<<"$hit") == 0 ]] && continue
     gh api --paginate "$(jq -r .comments <<<"$hit")?per_page=100" \
-      --jq '.[] | {text: (.body // ""), source: .html_url, date: (.created_at | fromdateiso8601)}' |
+      --jq '.[] | {text: (.body // ""), source: .html_url, date: ((.updated_at // .created_at) | fromdateiso8601)}' |
       collect_posts || echo "warning: could not read comments of $(jq -r .source <<<"$hit")" >&2
   done <<<"$hits"
 else
@@ -179,14 +179,17 @@ jq -Rn --argjson prev "$prev" --argjson now "$now" --argjson max "$max_age" \
            community: $i.community,
            first_seen: ([$p.first_seen // $now, $i.posted // $now] | min),
            expires: (if ($i.code | startswith("eyJ"))
-                     then ((try ($i.code | split(".")[0] | b64url | fromjson | .e | numbers) catch null) // null)
+                     then ((try ($i.code | split(".")[0] | b64url | fromjson | .e | numbers | select(. >= 0 and . <= 4102444800)) catch null) // null)
                      else null end),
            sources: $i.sources
          }})
    | from_entries) as $found
-  # An invite that left every source may still work until it expires.
+  # Retain previously seen invites (plus a 30-day tombstone grace window after
+  # expiry) so a temporary fetch failure cannot drop an entry and restart its
+  # age, while bounding state.json size inside the GitHub issue body.
   | ($prev.invites | with_entries(select(
-      ($found[.key] == null) and (.value | valid)))) as $kept
+      $found[.key] == null
+      and ((.value.expires // (.value.first_seen + $max)) + $max) > $now))) as $kept
   | {
       invites: ($kept + $found),
       communities: ($prev.communities + [$found[] | select(valid) | .community] | unique)
@@ -204,9 +207,10 @@ jq -r --argjson joined "$joined" --argjson now "$now" --argjson max "$max_age" '
   | group_by(.community)
   | map(sort_by(-.first_seen))
   | sort_by(.[0].community)
-  | (["Buzz community invites seen in public places. An invite is valid for at most 30 days; "
-      + "\"~\" marks an upper bound counted from when it was posted (the commit that added it on "
-      + "GitHub, else the first run that saw it), and a used-up or revoked invite still shows. Joined communities are in `watch/buzz-invites/joined.txt`.", "",
+  | (["Buzz community invites seen in public places. Opaque invites use a 30-day display window; "
+      + "\"~\" marks an upper bound counted from the earliest recorded date (post date on Nostr, "
+      + "Hacker News and GitHub issues, edit date on GitHub comments, last-modifying commit on GitHub files, else first collection), "
+      + "and a used-up or revoked invite still shows. Joined communities are in `watch/buzz-invites/joined.txt`.", "",
       "| Community | Invite | Posted | Valid until | Found in |",
       "|---|---|---|---|---|"]
      + map(.[0] as $i

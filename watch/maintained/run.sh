@@ -8,7 +8,7 @@
 set -euo pipefail
 
 maintainer="${MAINTAINER:-kleinbem}"
-since="${SINCE:-$(date -u -d '26 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+since="$(date -u -d "${SINCE:-26 hours ago}" +%Y-%m-%dT%H:%M:%SZ)"
 since_epoch="$(date -u -d "$since" +%s)"
 systems='x86_64-linux aarch64-linux aarch64-darwin x86_64-darwin'
 work="$(mktemp -d)"
@@ -59,8 +59,8 @@ while read -r term; do
   search search issues --include-prs --match title "$term" |
     jq -c --arg term "$term" '.[]
       # A title search matches words anywhere; keep titles that name the
-      # attr itself ("foo: 1 -> 2", "nixos/foo: …", "Build failure: foo").
-      | select(.title | test("(^|[\\s/,(])\($term | gsub("(?<c>[.+])"; "\\\(.c)"))($|[\\s:,)])"))'
+      # attr itself ("foo: 1 -> 2", "python3Packages.foo: …", "nixos/foo: …").
+      | select(.title | test("(^|[\\s/,(.])\($term | gsub("(?<c>[.+])"; "\\\(.c)"))($|[\\s:,)])"))'
   sleep 2
 done <"$work/terms" >"$work/items.json"
 search search prs --review-requested "$maintainer" | jq -c '.[]' >>"$work/items.json"
@@ -161,7 +161,7 @@ found=false
 while read -r attr; do
   latest="$(curl -sL -m 30 "$logs/$attr/" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}\.log' | sort | tail -1 || true)"
   [[ -z $latest ]] && continue
-  if curl -sL -m 30 -D "$work/headers" "$logs/$attr/$latest" | grep '^error:' >/dev/null; then
+  if curl -sL -m 30 -D "$work/headers" "$logs/$attr/$latest" | grep -E '(^error:|nix build failed\.)' >/dev/null; then
     found=true
     mark=""
     # The file name has only the date; Last-Modified has the time.

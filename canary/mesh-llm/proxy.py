@@ -23,33 +23,34 @@ def log(method, target):
     print(f"{time.strftime('%H:%M:%S')} {method} {target}", flush=True)
 
 
-async def handle(reader, writer):
+async def _handle_request(reader, writer):
     # A traceback in the log would be read as contacted hosts. A request we
     # can't read is logged as <unparsed-request>, which the check reports.
-    errors = (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError)
+    errors = (
+        asyncio.IncompleteReadError,
+        asyncio.LimitOverrunError,
+        ValueError,
+        OSError,
+    )
     try:
         line = (await reader.readuntil(b"\r\n")).decode(errors="replace").strip()
         method, target = line.split(" ")[:2]
     except asyncio.IncompleteReadError as e:
         if e.partial:
             log("?", "<unparsed-request>")
-        writer.close()
         return
     except errors:
         log("?", "<unparsed-request>")
-        writer.close()
         return
     log(method, target)
     try:
         while await reader.readuntil(b"\r\n") != b"\r\n":
             pass
     except errors:
-        writer.close()
         return
     if REFUSE:
         writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
         await writer.drain()
-        writer.close()
         return
     if method == "CONNECT":
         try:
@@ -58,7 +59,6 @@ async def handle(reader, writer):
         except (OSError, ValueError):
             writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
             await writer.drain()
-            writer.close()
             return
         writer.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
         await writer.drain()
@@ -66,6 +66,14 @@ async def handle(reader, writer):
     else:
         writer.write(b"HTTP/1.1 501 Not Implemented\r\nContent-Length: 0\r\n\r\n")
         await writer.drain()
+
+
+async def handle(reader, writer):
+    try:
+        await _handle_request(reader, writer)
+    except OSError:
+        pass
+    finally:
         writer.close()
 
 

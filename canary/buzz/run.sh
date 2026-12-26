@@ -50,4 +50,7 @@ for attr in "$@"; do
     attrs+=(-A "$attr")
   fi
 done
+if ((${#attrs[@]} == 0)); then
+  exit 0
+fi
 nix-build "$here" "${args[@]}" "${attrs[@]}" --no-out-link --keep-going

@@ -97,9 +97,25 @@ else
 fi
 pids+=($!)
 
+find_state_file() {
+  local pattern="$1"
+  local roots=()
+  local dir
+  for dir in \
+    "${XDG_DATA_HOME:-$HOME/.local/share}" \
+    "${XDG_STATE_HOME:-$HOME/.local/state}" \
+    "${XDG_CONFIG_HOME:-$HOME/.config}" \
+    "$HOME/Library/Application Support" \
+    "$HOME/Library/Caches"; do
+    [[ -d $dir ]] && roots+=("$dir")
+  done
+  ((${#roots[@]} == 0)) && roots=("$HOME")
+  { find "${roots[@]}" -path "$pattern" 2>/dev/null || true; } | head -n 1
+}
+
 lock=""
 for _ in $(seq 90); do
-  lock="$(find "$HOME" -path '*xyz.block.berd*/berdctl/control-*.json' 2>/dev/null | head -n 1)"
+  lock="$(find_state_file '*xyz.block.berd*/berdctl/control-*.json')"
   [[ -n $lock ]] && BERDCTL_LOCK="$lock" "$berd/bin/berdctl" --json info harnesses >/dev/null 2>&1 && break
   sleep 2
 done
@@ -127,7 +143,7 @@ sid="$(jq -er '.session_id' <<<"$created")"
 reply=""
 for _ in $(seq 120); do
   sleep 5
-  db="$(find "$HOME" -path '*goose/sessions/sessions.db' 2>/dev/null | head -n 1)"
+  db="$(find_state_file '*goose/sessions/sessions.db')"
   [[ -n $db ]] || continue
   reply="$(sqlite3 "$db" "select content_json from messages where session_id='$sid' and role='assistant' order by id limit 1" 2>/dev/null || true)"
   [[ -n $reply ]] && break

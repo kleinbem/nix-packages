@@ -33,8 +33,12 @@ in
   native-runtime = pkgs.skippy-native-runtime;
   serve = pkgs.skippy.tests.serve;
   runtime-rocm = pkgs.skippy-native-runtime.override {
+    cudaSupport = false;
     rocmSupport = true;
     rocmGpuTargets = [ "gfx1100" ];
   };
-  runtime-cuda = pkgs.skippy-native-runtime.override { cudaSupport = true; };
+  runtime-cuda = pkgs.skippy-native-runtime.override {
+    cudaSupport = true;
+    rocmSupport = false;
+  };
 }
