@@ -61,7 +61,6 @@ let
           inherit src;
           # A test checks its child with /bin/kill, which the Linux sandbox lacks.
           # upstream: block/buzz#9530
-          # tracking: kleinbem/nix-packages#295
           postPatch =
             old.postPatch or ""
             + prev.lib.optionalString prev.stdenv.hostPlatform.isLinux ''
