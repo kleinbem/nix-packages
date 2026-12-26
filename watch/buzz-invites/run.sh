@@ -184,9 +184,12 @@ jq -Rn --argjson prev "$prev" --argjson now "$now" --argjson max "$max_age" \
            sources: $i.sources
          }})
    | from_entries) as $found
-  # Retain previously seen invites (including expired tombstones) so a temporary
-  # fetch failure cannot drop an entry and restart its age on the next run.
-  | ($prev.invites | with_entries(select($found[.key] == null))) as $kept
+  # Retain previously seen invites (plus a 30-day tombstone grace window after
+  # expiry) so a temporary fetch failure cannot drop an entry and restart its
+  # age, while bounding state.json size inside the GitHub issue body.
+  | ($prev.invites | with_entries(select(
+      $found[.key] == null
+      and ((.value.expires // (.value.first_seen + $max)) + $max) > $now))) as $kept
   | {
       invites: ($kept + $found),
       communities: ($prev.communities + [$found[] | select(valid) | .community] | unique)

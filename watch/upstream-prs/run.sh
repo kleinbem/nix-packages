@@ -16,7 +16,7 @@ changed=false
 
 echo "| PR | State | What happened since ${since%%T*} |"
 echo "|---|---|---|"
-while IFS= read -r ref || [[ -n $ref ]]; do
+while read -r ref || [[ -n $ref ]]; do
   [[ -z $ref || $ref == \#* ]] && continue
   repo="${ref%%#*}" number="${ref##*#}"
   # gh issue view also answers for a PR, so fall back to it only when the
