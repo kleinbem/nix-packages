@@ -97,14 +97,14 @@ curl -fsS -m 30 'https://hn.algolia.com/api/v1/search_by_date?query=communities.
 # GitHub issues and PRs, with their comments; code search doesn't cover them.
 if hits="$(gh api -X GET search/issues -f per_page=100 -f sort=updated -f order=desc \
   -f q="\"communities.buzz.xyz/invite\" -repo:${GITHUB_REPOSITORY:-kleinbem/nix-packages}" \
-  --jq '.items[] | {text: (.body // ""), source: .html_url, date: (.created_at | fromdateiso8601),
+  --jq '.items[] | {text: (.body // ""), source: .html_url, date: ((.updated_at // .created_at) | fromdateiso8601),
                      comments: .comments_url, count: .comments} | @json' 2>&1)"; then
   while read -r hit; do
     [[ -z $hit ]] && continue
     jq -c 'del(.comments, .count)' <<<"$hit" | collect_posts
     [[ $(jq -r .count <<<"$hit") == 0 ]] && continue
     gh api --paginate "$(jq -r .comments <<<"$hit")?per_page=100" \
-      --jq '.[] | {text: (.body // ""), source: .html_url, date: (.created_at | fromdateiso8601)}' |
+      --jq '.[] | {text: (.body // ""), source: .html_url, date: ((.updated_at // .created_at) | fromdateiso8601)}' |
       collect_posts || echo "warning: could not read comments of $(jq -r .source <<<"$hit")" >&2
   done <<<"$hits"
 else
@@ -179,14 +179,14 @@ jq -Rn --argjson prev "$prev" --argjson now "$now" --argjson max "$max_age" \
            community: $i.community,
            first_seen: ([$p.first_seen // $now, $i.posted // $now] | min),
            expires: (if ($i.code | startswith("eyJ"))
-                     then ((try ($i.code | split(".")[0] | b64url | fromjson | .e | numbers) catch null) // null)
+                     then ((try ($i.code | split(".")[0] | b64url | fromjson | .e | numbers | select(. >= 0 and . <= 4102444800)) catch null) // null)
                      else null end),
            sources: $i.sources
          }})
    | from_entries) as $found
-  # An invite that left every source may still work until it expires.
-  | ($prev.invites | with_entries(select(
-      ($found[.key] == null) and (.value | valid)))) as $kept
+  # Retain previously seen invites (including expired tombstones) so a temporary
+  # fetch failure cannot drop an entry and restart its age on the next run.
+  | ($prev.invites | with_entries(select($found[.key] == null))) as $kept
   | {
       invites: ($kept + $found),
       communities: ($prev.communities + [$found[] | select(valid) | .community] | unique)
@@ -204,9 +204,10 @@ jq -r --argjson joined "$joined" --argjson now "$now" --argjson max "$max_age" '
   | group_by(.community)
   | map(sort_by(-.first_seen))
   | sort_by(.[0].community)
-  | (["Buzz community invites seen in public places. An invite is valid for at most 30 days; "
-      + "\"~\" marks an upper bound counted from when it was posted (the commit that added it on "
-      + "GitHub, else the first run that saw it), and a used-up or revoked invite still shows. Joined communities are in `watch/buzz-invites/joined.txt`.", "",
+  | (["Buzz community invites seen in public places. Opaque invites use a 30-day display window; "
+      + "\"~\" marks an upper bound counted from the earliest recorded date (post/edit date on Nostr, "
+      + "Hacker News and GitHub issues, last-modifying commit on GitHub files, else first collection), "
+      + "and a used-up or revoked invite still shows. Joined communities are in `watch/buzz-invites/joined.txt`.", "",
       "| Community | Invite | Posted | Valid until | Found in |",
       "|---|---|---|---|---|"]
      + map(.[0] as $i

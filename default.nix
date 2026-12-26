@@ -2,7 +2,7 @@
 # `nix-build -A <package>` work without one.
 
 {
-  pkgs ? import (builtins.getFlake "nixpkgs") { system = "x86_64-linux"; },
+  pkgs ? import (builtins.getFlake "nixpkgs") { system = builtins.currentSystem; },
   # The flake passes its input; plain imports (overlay.nix, nix-detour-fleet)
   # take the commit in flake.lock.
   nix-detour ? import ./locked-input.nix "nix-detour",
