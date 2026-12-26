@@ -60,7 +60,6 @@ in
     (old.checkFlags or [ ])
     # Expects the debug-build service names; nixpkgs tests the release profile.
     # upstream: block/buzz-app#5876
-    # tracking: kleinbem/nix-packages#439
     ++ [
       "--skip=federated_identity::store::tests::only_me_reads_buzz_apps_records_and_both_keep_their_own"
     ]
