@@ -34,7 +34,6 @@ rustPlatform.buildRustPackage {
   postPatch = lib.optionalString stdenv.hostPlatform.isLinux ''
     # A unit test checks its child with /bin/kill, which the sandbox lacks.
     # upstream: block/buzz#9530
-    # tracking: kleinbem/nix-packages#295
     substituteInPlace crates/buzz-cli/src/desktop_provider/ownership.rs \
       --replace-quiet '"/bin/kill"' '"${lib.getExe' util-linux "kill"}"'
 
