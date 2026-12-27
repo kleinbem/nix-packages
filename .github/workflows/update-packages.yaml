@@ -31,7 +31,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
+      - uses: kleinbem/actions/nix-setup@d24fe938b1d979a618351be4173beb8294d8578d # v1.13.0
       - name: List
         id: list
         env:
@@ -63,7 +63,7 @@ jobs:
           persist-credentials: false
 
       # The build runs upstream code: only the read-only job token until here.
-      - uses: kleinbem/actions/nix-setup@d5aec5d8fbed30867e0b2c1d781992844240ee1e # v1.10.0
+      - uses: kleinbem/actions/nix-setup@d24fe938b1d979a618351be4173beb8294d8578d # v1.13.0
         with:
           github-token: ${{ github.token }}
 
