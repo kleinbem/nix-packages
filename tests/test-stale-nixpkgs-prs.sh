@@ -93,11 +93,23 @@ if ! out=$(PATH="$stubs:$PATH" REVIEWER=kleinbem bash "$SCRIPT" "$work/prs.json"
 fi
 
 count=$(jq 'length' <<<"$out")
-[ "$count" = "1" ] || { echo "FAIL: expected 1 stale entry, got $count: $out" >&2; exit 1; }
-[ "$(jq -r '.[0].name' <<<"$out")" = "ready-pkg" ] || { echo "FAIL: expected ready-pkg, got $out" >&2; exit 1; }
-[ "$(jq -r '.[0].rev' <<<"$out")" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" ] || { echo "FAIL: unexpected rev: $out" >&2; exit 1; }
-grep -q "manual-service: pinned by hand" "$work/err.log" || { echo "FAIL: missing manual-service note" >&2; exit 1; }
-grep -q "no-auto-pin: pinned by hand" "$work/err.log" || { echo "FAIL: missing no-auto-pin note" >&2; exit 1; }
-grep -q "regressed-pkg: behind" "$work/err.log" || { echo "FAIL: later red verdict did not override green" >&2; exit 1; }
+[ "$count" = "1" ] || {
+  echo "FAIL: expected 1 stale entry, got $count: $out" >&2; exit 1
+}
+[ "$(jq -r '.[0].name' <<<"$out")" = "ready-pkg" ] || {
+  echo "FAIL: expected ready-pkg, got $out" >&2; exit 1
+}
+[ "$(jq -r '.[0].rev' <<<"$out")" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" ] || {
+  echo "FAIL: unexpected rev: $out" >&2; exit 1
+}
+grep -q "manual-service: pinned by hand" "$work/err.log" || {
+  echo "FAIL: missing manual-service note" >&2; exit 1
+}
+grep -q "no-auto-pin: pinned by hand" "$work/err.log" || {
+  echo "FAIL: missing no-auto-pin note" >&2; exit 1
+}
+grep -q "regressed-pkg: behind" "$work/err.log" || {
+  echo "FAIL: later red verdict did not override green" >&2; exit 1
+}
 
 echo "test-stale-nixpkgs-prs: ok"
