@@ -22,6 +22,7 @@ flowchart LR
 | `modules/nixos/` | NixOS modules shipped alongside custom derivations. | `modules/nixos/` |
 | `canary/` | Nightly upstream-main canary builds and behavior checks. | `canary/` |
 | `watch/` | Scheduled upstream PR, Buzz invite, and maintained-package monitors (`watch/upstream-prs/`, `watch/buzz-invites/`, `watch/maintained/`). | `watch/` |
+| `scripts/`, `tests/` | Package update automation (`scripts/`) and hermetic bash unit tests (`tests/test-stale-nixpkgs-prs.sh`). | `scripts/stale-nixpkgs-prs.sh`, `tests/test-stale-nixpkgs-prs.sh` |
 | `nixpkgs-prs.json`, `locked-input.nix` | Pinned upstream nixpkgs PR overlays consumed via `nix-detour`. | `nixpkgs-prs.json`, `locked-input.nix` |
 
 ## Invariants
