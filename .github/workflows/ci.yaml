@@ -29,9 +29,12 @@ jobs:
         run: nix run nixpkgs#statix -- check .
       - name: Deadnix check
         run: nix run nixpkgs#deadnix -- --fail .
-      - name: Script syntax and shellcheck
+      - name: Script syntax, shellcheck, and tests
         run: |
-          for script in scripts/*; do
+          for script in scripts/* watch/*/*.sh canary/*/*.sh tests/*.sh; do
             bash -n "$script"
           done
-          shellcheck -s bash scripts/*
+          shellcheck -s bash scripts/* watch/*/*.sh canary/*/*.sh tests/*.sh
+          for t in tests/test-*.sh; do
+            bash "$t"
+          done
