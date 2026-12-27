@@ -87,7 +87,10 @@ cat >"$work/prs.json" <<'JSON'
 }
 JSON
 
-out=$(PATH="$stubs:$PATH" REVIEWER=kleinbem bash "$SCRIPT" "$work/prs.json" 2>"$work/err.log")
+if ! out=$(PATH="$stubs:$PATH" REVIEWER=kleinbem bash "$SCRIPT" "$work/prs.json" 2>"$work/err.log"); then
+  cat "$work/err.log" >&2
+  exit 1
+fi
 
 count=$(jq 'length' <<<"$out")
 [ "$count" = "1" ] || { echo "FAIL: expected 1 stale entry, got $count: $out" >&2; exit 1; }
