@@ -34,6 +34,6 @@ jobs:
           github-token: ${{ steps.app-token.outputs.token }}
           nix-path: nixpkgs=channel:nixos-unstable
 
-      - uses: kleinbem-dev/nix-detour/pr-merged@92d9d15cdc8945903b261e69e2072acacc2108bd # v0.5.0
+      - uses: kleinbem-dev/nix-detour/pr-merged@47cd7bb18db5cd9c3c250f1bb583571d71b155ca # v0.6.0
         with:
           token: ${{ steps.app-token.outputs.token }}
